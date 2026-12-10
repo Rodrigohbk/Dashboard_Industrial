@@ -1,16 +1,3 @@
-Excelente correção! Você está absolutamente certo. Eu havia aplicado uma regra genérica de subtração (-1), mas a **FERTRON utiliza um mapeamento matemático específico (Offset)** para comunicar o CLP Citrino com o Supervisório. 
-
-Essa é uma informação crucial de engenharia de automação. O cálculo real é:
-*   **RM (Reais / Float32 - FP:)**: `(Número RM * 2) + 52001 = Endereço Modbus`. *(Nota: O CSV já traz o resultado dessa conta na coluna do supervisório)*.
-*   **WM (Word Memory / Bits - 4X:)**: `Número WM + 7001 = Endereço Modbus`. *(Ex: WM 4000.14 + 7001 = 11001.14)*.
-*   **DM (Double Memory)**: `(Número DM * 2) + 32001 = Endereço Modbus`.
-
-Atualizei o documento `MAPA_VARIAVEIS.md` com essa regra de ouro da FERTRON, deixando a documentação tecnicamente impecável para a equipe de automação e para os recrutadores. 
-
-Substitua o conteúdo do seu `MAPA_VARIAVEIS.md` por este:
-
----
-
 # 🗺️ Mapa de Variáveis — Data Historian VHP
 
 Este documento é o **catálogo definitivo** das variáveis coletadas dos CLPs da usina. Ele serve como a ponte de comunicação entre a Automação (endereços Modbus) e a TI (nomenclatura UNS no InfluxDB).
