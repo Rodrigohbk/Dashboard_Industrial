@@ -1,6 +1,6 @@
 # 🌐 Infraestrutura de Rede e Segurança (IT/OT)
 
-Este documento detalha as decisões estratégicas de infraestrutura, as configurações de firewall e as práticas de segurança adotadas para garantir que o Data Historian e o Bot do Telegram operem de forma resiliente e isolada na Usina VHP.
+Este documento detalha as decisões estratégicas de infraestrutura, as configurações de firewall e as práticas de segurança adotadas para garantir que o Data Historian e o Bot do Telegram operem de forma resiliente e isolada na Usina de Cana de Açucar.
 
 > 🎯 **Público-alvo:** Equipe de TI (Redes e Infraestrutura), Automação e Recrutadores Técnicos.
 

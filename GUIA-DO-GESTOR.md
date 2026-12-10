@@ -1,6 +1,6 @@
 # 📱 Guia do Gestor — Bot Telegram e Dashboards Grafana
 
-**🎯 Objetivo:** Orientar os gestores da Usina VHP sobre como utilizar o Bot do Telegram e os Dashboards do Grafana para acompanhar a produção em tempo real, de forma simples e rápida.
+**🎯 Objetivo:** Orientar os gestores da Usina de Cana de Açucar sobre como utilizar o Bot do Telegram e os Dashboards do Grafana para acompanhar a produção em tempo real, de forma simples e rápida.
 
 > 💡 **Público-alvo:** Gestores, supervisores e coordenadores da operação.
 
