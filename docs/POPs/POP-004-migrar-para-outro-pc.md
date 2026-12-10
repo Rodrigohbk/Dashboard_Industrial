@@ -1,137 +1,116 @@
-# POP-004 — Migrar a Aplicação para Outro Computador
+# 🚚 POP-004 — Migrar a Aplicação para Outro Computador
 
-**Objetivo:** transferir a aplicação completa (código + dados) de
-um computador para outro.
-**Quando usar:**
-- Quando a aplicação sair do computador de desenvolvimento e for
-  para o computador definitivo de produção.
-- Quando o computador atual precisar ser trocado ou reformado.
-**Tempo estimado:** 30 a 60 minutos.
-**Responsável:** pessoa treinada.
+**🎯 Objetivo:** Transferir a aplicação completa (código, configurações e dados) do ambiente de desenvolvimento para o computador definitivo de produção (ou troca de hardware).
+**⏱️ Tempo estimado:** 30 a 60 minutos.
+**👤 Responsável:** Pessoa treinada em infraestrutura/TI.
 
 ---
 
-## Pré-requisitos no computador novo
+## 🛠️ Pré-requisitos no computador novo (Destino)
 
-Antes de começar, o computador de destino deve ter:
+Antes de iniciar, o PC de destino deve atender aos seguintes requisitos:
 
-- [ ] Docker Desktop instalado
-- [ ] Backend WSL2 ativado (Settings → General → "Use the WSL 2 based engine")
-- [ ] Acesso à rede dos CLPs (mesma sub-rede, ex: 192.168.6.0/24)
-- [ ] Espaço em disco: ~20 GB livres
-- [ ] Portas 1880, 3000, 8080 e 8181 livres
+- [ ] **Docker Desktop** instalado e atualizado.
+- [ ] **Backend WSL2** ativado (Settings → General → "Use the WSL 2 based engine").
+- [ ] **Acesso à rede industrial:** O PC deve estar na mesma sub-rede dos CLPs (ex: `192.168.6.0/24`).
+- [ ] **Espaço em disco:** Mínimo de 20 GB livres.
+- [ ] **Portas livres:** 1880, 3000, 8080 e 8181 (verifique com `netstat -ano`).
 
 ---
 
-## Parte 1 — Preparar o computador antigo
+## 📦 Parte 1 — Preparar o computador antigo (Origem)
 
-1. Abra o PowerShell e vá para a pasta pai:
-cd C:\
-
-2. Desligue a Aplicação.
-
-cd C:\usina-monitor
+### 1.1. Desligar a Aplicação com segurança
+Abra o PowerShell na pasta do projeto e execute:
+```bash
 docker compose down
+```
 
+### 1.2. Compactar a pasta inteira
+Vá para a pasta pai e crie um arquivo `.zip` contendo tudo (códigos, bancos e configurações):
 
-3. **Compacte a pasta inteira:**
-Comando Power Shell: 
-Compress-Archive -Path C:\usina-monitor -DestinationPath C:\usina-monitor-$(Get-Date -Format 'yyyy-MM-dd').zip
+```powershell
+cd ..
+Compress-Archive -Path ".\Aplicacao Grafana V2.0" -DestinationPath ".\Aplicacao_Historica_$(Get-Date -Format 'yyyy-MM-dd').zip"
+```
 
+> 🚨 **ALERTA CRÍTICO:** Antes de fechar o `.zip`, confirme visualmente se o arquivo **`.env`** (com o token do Telegram e senhas) está dentro da pasta. Se ele não for copiado, o bot não funcionará no PC novo.
 
-4. Copie o arquivo `.zip` para um pendrive ou pasta de rede.
-
-> ⚠️ **Verifique o tamanho** antes de copiar. Se tiver muitos meses
-> de dados, o arquivo pode ter vários GB. Nesse caso, considere
-> copiar em partes ou usar robocopy direto pela rede.
+### 1.3. Transferir
+Copie o arquivo `.zip` gerado para um HD externo ou pendrive.
+> 💡 **Dica:** Se o banco de dados já tiver muitos meses de coleta, o `.zip` pode ficar com vários GB. Se preferir, use um cabo crossover ou rede local para transferir via `robocopy`.
 
 ---
 
-## Parte 2 — Instalar no computador novo
+## 💻 Parte 2 — Instalar no computador novo (Destino)
 
-1. No computador novo, copie o arquivo `.zip` para `C:\`.
+### 2.1. Descompactar
+No PC novo, copie o `.zip` para a mesma unidade (ex: `C:\`) e descompacte:
+```powershell
+Expand-Archive -Path "C:\Aplicacao_Historica_2026-12-10.zip" -DestinationPath "C:\"
+```
 
-2. Descompacte:
-Comando Power Shell:	
-Expand-Archive -Path C:\usina-monitor-AAAA-MM-DD.zip -DestinationPath C:\
+### 2.2. Corrigir permissões dos volumes (Passo crucial)
+Os arquivos vindos de outro Windows podem perder a referência de permissão dos usuários internos do Docker (UID 1500 e UID 1000). Execute os comandos abaixo **um por um**:
 
-3. Verifique se a estrutura ficou correta:
-Comando Power Shell:
-dir C:\usina-monitor
+**Para o InfluxDB (UID 1500):**
+```powershell
+docker run --rm --user root -v "${PWD}\Aplicacao Grafana V2.0\data\influxdb3:/mnt/data" influxdb:3.11-core chown -R 1500:1500 /mnt/data
+```
 
-Deve mostrar: `docs\`, `nodered-data\`, `influxdb3-data\`,
-`docker-compose.yml`, `README.md`, etc.
+**Para o Node-RED (UID 1000):**
+```powershell
+docker run --rm --user root -v "${PWD}\Aplicacao Grafana V2.0\data\nodered:/mnt/data" nodered/node-red:4.1.13-22 chown -R 1000:1000 /mnt/data
+```
+*(Se der erro, entre na pasta `Aplicacao Grafana V2.0` no PowerShell antes de rodar os comandos, e remova o nome da pasta do caminho).*
 
-4. **Ajuste as permissões das pastas** (elas vêm do outro PC e
-podem ter UID errado):
+### 2.3. Subir a aplicação
+```bash
+cd "C:\Aplicacao Grafana V2.0"
+docker compose up -d
+```
+Aguarde de **3 a 5 minutos**. O InfluxDB precisará fazer a leitura inicial dos dados antigos.
 
-	docker run --rm --user root ^
-	--mount type=bind,source="C:\usina-monitor\influxdb3-data",target=/mnt/data ^
-	influxdb:3.11-core ^
-	chown -R 1500:1500 /mnt/data
+---
 
-Faça o mesmo para `nodered-data` (UID 1000), `grafana-data` e
-`explorer-db`.
+## ⚙️ Parte 3 — Configurar Início Automático (Windows)
 
-5. Suba a aplicação:cd C:\usina-monitor
-	Executar o comando com uma CLI dentro da pasta reiz do projeto:
-	docker compose up -d
+Para que a coleta e o bot voltem a funcionar sozinhos após uma queda de energia ou reinicialização do Windows:
 
-6. Aguarde 3 minutos.
-
-7. Verifique:
-
-Executar o comando com uma CLI dentro da pasta reiz do projeto:
-docker compose ps 
-
-Todos devem estar `Up (healthy)`.
-
-## Parte 3 — Configurar início automático (Windows)
-
-Para a aplicação subir junto com o Windows:
-
-1. Abra o **Agendador de Tarefas** (menu Iniciar → "Agendador").
+1. Abra o **Agendador de Tarefas** do Windows.
 2. Clique em **Criar Tarefa Básica**.
-3. **Nome:** `Iniciar Monitoramento Usina`
-4. **Gatilho:** "Ao fazer logon no computador"
+3. **Nome:** `Iniciar Data Historian VHP`
+4. **Gatilho:** "Ao fazer logon no computador" (ou "Na inicialização").
 5. **Ação:** "Iniciar um programa"
-- **Programa:** `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
-- **Argumentos:** `-Command "cd C:\usina-monitor; docker compose up -d"`
+   - **Programa:** `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`
+   - **Argumentos:** `-Command "cd 'C:\Aplicacao Grafana V2.0'; docker compose up -d"`
 6. Salve e teste reiniciando o computador.
 
+---
+
+## ✅ Parte 4 — Testes Pós-Migração
+
+Não considere a migração concluída até validar todos os itens abaixo:
+
+- [ ] Os contêineres mostram `Up (healthy)` no `docker compose ps`.
+- [ ] O Node-RED abre (`http://localhost:1880`) e os fluxos estão intactos.
+- [ ] O Node-RED consegue ler o CLP (mensagens aparecem no Debug).
+- [ ] O Grafana abre e os dashboards carregam os dados históricos corretos.
+- [ ] O arquivo `config/autorizados.yaml` manteve os gestores cadastrados.
+- [ ] O Bot do Telegram responde ao comando `/start` no celular de um gestor.
 
 ---
 
-## Parte 4 — Testes pós-migração
+## 🚑 Se algo deu errado
 
-- [ ] Os 4 contêineres estão `Up (healthy)`
-- [ ] O Node-RED abre e mostra os fluxos preservados
-- [ ] O Node-RED consegue ler o CLP (mensagens aparecem no Debug)
-- [ ] O Grafana abre e mostra os dashboards
-- [ ] Os painéis do Grafana atualizam com dados recentes
-- [ ] O computador reinicia e a aplicação sobe sozinha
-
----
-
-## Se algo deu errado
-
-| Sintoma 				| Causa provável 					| Solução |
-
-| InfluxDB reinicia em loop 		| Permissões erradas 					| Executar o `chown` novamente |
-| Node-RED abre sem os fluxos 		| Pasta `nodered-data/` vazia 				| Reimportar o `.zip` |
-| Token do InfluxDB não funciona 	| Token expirou ou o `.zip` não tem a versão certa 	| Regenerar (POP-003) |
-| Grafana sem dashboards 		| Pasta `grafana-data/` vazia 				| Verificar o `.zip` original |
+| Sintoma | Causa Provável | Solução |
+| :--- | :--- | :--- |
+| InfluxDB reinicia em loop | Permissões erradas nos arquivos. | Rodar os comandos `chown` novamente (Passo 2.2). |
+| Node-RED abre, mas não tem fluxos | A pasta `data/nodered` não foi copiada. | Reimportar o `.zip` ou o `flows.json`. |
+| Erro `401 Unauthorized` no bot | Falta do arquivo `.env` ou token vazio. | Recriar o `.env` com os tokens corretos. |
+| Grafana sem dados | Token do InfluxDB expirou na migração. | Recriar o token e atualizar (POP-003). |
+| Bot não responde aos comandos | O Node-RED ainda está inicializando o Telegram. | Aguardar 2 minutos ou checar os logs. |
 
 ---
-
-## Observações sobre a versão de produção
-
-Quando a aplicação estiver em produção e estável, é recomendado:
-
-1. Inicializar um repositório **Git local** para versionar
-apenas o código (não os dados).
-2. Configurar **backup automático** diário.
-3. Ativar **nobreak (UPS)** com comunicação USB para desligamento
-automático.
-
-Esses itens serão detalhados em um POP futuro.
+**Última atualização:** 10/12/2026  
+**Responsável:** Rodrigo Dos Santos Honda

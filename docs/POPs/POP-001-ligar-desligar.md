@@ -1,91 +1,100 @@
 # POP-001 — Ligar, Desligar e Verificar a Aplicação
 
-**Objetivo:** executar as operações básicas do dia a dia.
-**Quando usar:** sempre que precisar ligar, desligar ou checar a aplicação.
-**Tempo estimado:** 3 minutos.
-**Responsável:** qualquer pessoa com acesso ao computador.
+**🎯 Objetivo:** Executar as operações básicas do dia a dia para garantir a disponibilidade do Historian e do Bot do Telegram.
+**⏱️ Tempo estimado:** 3 a 5 minutos.
+**👤 Responsável:** Qualquer pessoa com acesso ao computador industrial.
 
 ---
 
-## Pré-requisitos
+## 🛠️ Pré-requisitos
 
-- Docker Desktop instalado e rodando (verificar ícone da baleia
-  na bandeja do sistema, próximo ao relógio do Windows).
-- Terminal (PowerShell ou CMD) aberto.
+1. O **Docker Desktop** deve estar instalado e em execução (verifique o ícone da baleia 🐳 na bandeja do sistema, próximo ao relógio do Windows).
+2. É necessário ter acesso à pasta raiz do projeto no Windows.
 
 ---
 
-## Procedimento: Ligar a aplicação
+## 🟢 Procedimento: Ligar a aplicação
 
-1. Abra o **PowerShell** (menu Iniciar → digite `powershell`).
-2. Navegue até a pasta do projeto:
-	cd c:\usina-monitor
-3. Escreve "CMD" na barra de endereço do explorador de arquivos
+1. Abra a pasta raiz do projeto no Windows Explorer.
+2. Clique na barra de endereço superior do Explorer, digite `powershell` e pressione **Enter**. *(Isso abrirá o terminal já na pasta correta).*
+3. Execute o comando abaixo para subir todos os serviços:
+   ```bash
+   docker compose up -d
+   ```
+4. Aguarde as mensagens de confirmação. Você deverá ver algo como:
+   ```text
+   ✔ Container influxdb3-core  Healthy
+   ✔ Container nodered         Started
+   ✔ Container grafana         Started
+   ✔ Container influxdb3-explorer Started
+   ```
 
-4. Execute:
-docker compose up -d
+> ⏳ **Aguarde de 1 a 3 minutos** antes de tentar acessar os sistemas. O Docker precisa que o InfluxDB fique "Healthy" (saudável) para depois ligar o Node-RED e o Grafana.
 
-5. Aguarde as mensagens. Você verá algo como:
-✔ Container influxdb3-core Healthy
-✔ Container nodered Started
-✔ Container grafana Started
-✔ Container influxdb3-explorer Started
+---
 
-## Procedimento: Verificar se está tudo funcionando
+## 🟡 Procedimento: Verificar se está tudo funcionando
 
-1. No mesmo terminal, execute:
+No terminal (PowerShell), execute:
 
+```bash
 docker compose ps
+```
 
-2. Confira o resultado:
+### 🔍 Entendendo os Status
 
-2. Confira o resultado:
+| Status Exibido | Significado | Ação Necessária |
+| :--- | :--- | :--- |
+| `Up (healthy)` | ✅ Serviço funcionando perfeitamente. | Nenhuma. |
+| `Up (health: starting)` | ⏳ Ainda iniciando. | Aguardar 1 minuto e verificar novamente. |
+| `Up` (sem health) | ✅ Rodando (o Explorer não possui healthcheck nativo). | Nenhuma. |
+| `Restarting` | 🚨 O serviço está reiniciando em loop. | Consultar POP-002 (WAL corrompido). |
+| `Exited` | 🚨 O serviço parou. | Verificar os logs com `docker compose logs <nome>`. |
 
-| O que você vê 		| O que significa |
-| `Up (healthy)` 		| ✅ Serviço funcionando perfeitamente |
-| `Up (health: starting)` 	| ⏳ Ainda iniciando, aguarde 1 min |
-| `Up` (sem health) 		| ✅ Rodando (o Explorer não tem healthcheck) |
-| `Restarting` 			| 🚨 Problema — ver POP-002 |
-| `Exited` ou nada 		| 🚨 Problema — ver POP-002 |
+### 🌐 Testando os acessos (via Navegador)
 
-3. Teste o acesso aos serviços no navegador:
+| Serviço | Endereço | O que deve aparecer | Observação |
+| :--- | :--- | :--- | :--- |
+| **Node-RED** | [http://localhost:1880](http://localhost:1880) | Tela com os fluxos de coleta e bot. | Aqui você verifica se o bot está enviando mensagens. |
+| **Grafana** | [http://localhost:3000](http://localhost:3000) | Tela de login. | Use as credenciais do arquivo `.env`. |
+| **Explorer** | [http://localhost:8080](http://localhost:8080) | Tela inicial de consulta SQL. | Usado para testes de banco de dados. |
 
-| Serviço 	| Endereço 		| O que deve aparecer |
-| Node-RED 	| http://localhost:1880 | Tela com os fluxos |
-| Grafana 	| http://localhost:3000 | Tela de login |
-| Explorer 	| http://localhost:8080 | Tela inicial |
+---
 
+## 🔴 Procedimento: Desligar a aplicação
 
-## Procedimento para desligar a aplicação
+1. No PowerShell, execute:
+   ```bash
+   docker compose down
+   ```
+2. Aguarde de 5 a 10 segundos.
+3. Todos os contêineres serão encerrados.
 
-1. Abra o PowerShell e navegue até a pasta:
+> ⚠️ **REGRA CRÍTICA DE SEGURANÇA:** 
+> Sempre que possível, utilize `docker compose down` antes de desligar o computador. Isso desliga o banco de dados de forma limpa. Se a energia cair sem aviso, siga o POP-002 na próxima inicialização.
+> 
+> 💾 **Nota sobre dados:** O comando `down` remove os contêineres, mas **os dados são 100% preservados** nas pastas da sua máquina (graças ao Bind Mount configurado em `data/`).
 
-cd C:\usina-monitor
+---
 
-2. Execute:
+## ✅ Checklist de Sucesso
 
-docker compose down
+- [ ] O comando `docker compose ps` mostra os 4 serviços como `Up` ou `healthy`.
+- [ ] O Node-RED abre no navegador.
+- [ ] O Grafana carrega os dashboards (se estiver na máquina de dev, acessar via IP).
+- [ ] O Bot do Telegram responde a um comando `/start`.
 
-3. Aguarde 5 a 10 segundos. Todos os contêineres serão
-removidos, mas **os dados são preservados** nas pastas de
-bind mount.
+---
 
-> ⚠️ **Importante:** sempre que possível, use `docker compose down`
-> antes de desligar o computador. Isso evita corrupção de WAL.
-> Se a energia cair sem aviso, siga o POP-002.
+## 🚑 O que fazer se não funcionou?
 
-## Como saber se deu certo
+| Sintoma | Causa Provável | Solução |
+| :--- | :--- | :--- |
+| Docker Desktop não abre | Instabilidade do Windows ou WSL2. | Reinicie o computador. |
+| `docker compose up` dá erro de porta | Outro programa está usando a porta 3000 ou 1880. | Rode `netstat -ano \| findstr :3000` no CMD para ver qual programa é. |
+| Contêiner em `Restarting` (loop infinito) | Queda de energia ou corrupção. | Consulte o **POP-002**. |
+| A interface abre, mas o bot não responde | Token do Telegram inválido ou expirado. | Consulte o **POP-006**. |
 
-- [ ] Os 4 serviços aparecem como `Up` no `docker compose ps`
-- [ ] O Node-RED abre no navegador
-- [ ] O Grafana mostra os dashboards normalmente
-- [ ] Os dados continuam chegando (checar via Node-RED Debug ou Grafana)
-
-## Se não funcionou
-
-| Sintoma 					| Onde procurar |
-
-| Docker Desktop não abre 			| Reinstalar ou reiniciar o Windows |
-| `docker compose up` dá erro de porta 		| Verificar se outro programa usa a mesma porta |
-| Contêiner em `Restarting` 			| Ver POP-002 |
-| Interface abre mas sem dados 			| Ver POP-003 |
+---
+**Última atualização:** 10/12/2026  
+**Responsável:** Rodrigo Dos Santos Honda
