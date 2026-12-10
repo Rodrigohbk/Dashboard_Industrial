@@ -1,4 +1,3 @@
-```markdown
 # Data Historian & Automação de Relatórios — Usina VHP
 
 [![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
@@ -9,8 +8,8 @@
 
 Aplicação de nível industrial para coleta (via Modbus/TCP), armazenamento (Time-Series Database) e visualização de dados do processo produtivo da usina. O sistema roda de forma isolada em containers Docker e integra-se a um bot de Telegram para envio automatizado de relatórios de fechamento de turno e consultas em tempo real.
 
-**Status atual:** MVP Operacional (Historian rodando, Bot integrado e autenticação validada)
-**Última atualização:** 10/12/2026
+> **Status atual:** MVP Operacional (Historian rodando, Bot integrado e autenticação validada)  
+> **Última atualização:** 10/12/2026
 
 ---
 
@@ -18,12 +17,11 @@ Aplicação de nível industrial para coleta (via Modbus/TCP), armazenamento (Ti
 
 1. [O que essa aplicação faz](#o-que-essa-aplicação-faz)
 2. [Tech Stack](#tech-stack)
-3. [Arquitetura da Solução (IT/OT)](#arquitetura-da-solução)
-4. [Para quem está chegando agora](#para-quem-está-chegando-agora)
-5. [Início rápido](#início-rápido)
-6. [Estrutura de pastas](#estrutura-de-pastas)
-7. [Segurança e Credenciais](#segurança-e-credenciais)
-8. [Documentação detalhada](#documentação-detalhada)
+3. [Arquitetura da Solução](#arquitetura-da-solução)
+4. [Início rápido](#início-rápido)
+5. [Estrutura de pastas](#estrutura-de-pastas)
+6. [Segurança e Credenciais](#segurança-e-credenciais)
+7. [Documentação detalhada](#documentação-detalhada)
 
 ---
 
@@ -32,18 +30,10 @@ Aplicação de nível industrial para coleta (via Modbus/TCP), armazenamento (Ti
 1. **Coleta:** O Node-RED lê dados de CLPs da usina via Modbus/TCP a cada 7 segundos.
 2. **Armazenamento:** Os dados são gravados com timestamp (UTC) no InfluxDB 3 Core, uma base de dados otimizada para séries temporais.
 3. **Visualização:** Dashboards dinâmicos e painéis de controle construídos no Grafana para acompanhamento em tempo real.
-4. **Notificação (Bot Telegram):** 
+4. **Notificação (Bot Telegram):**
    - Envio automático de relatórios nos fechamentos dos turnos A (15h), B (00h) e C (06h).
    - Comandos sob demanda (`/painel`, `/historico`) para gestores autorizados via chat privado.
    - Formatação de mensagens com MarkdownV2 e conversão de UTC para o horário de Brasília.
-
-### Fluxo resumido
-
-```text
-[CLP] --(Modbus/TCP)--> [Node-RED] --(HTTP)--> [InfluxDB 3 Core] --> [Grafana]
-                              |
-                              +--(HTTPS/Long Polling)--> [Telegram API] --> [Gestores]
-```
 
 ---
 
@@ -71,15 +61,16 @@ O projeto foi desenhado respeitando as boas práticas de **Redes Industriais e S
 * **Alta Disponibilidade:** Volumes mapeados (`bind mounts`) para garantir persistência dos dados.
 * **Whitelist de Acesso:** O bot só responde a usuários pré-autorizados via arquivo `autorizados.yaml`.
 
----
+### Diagrama de Fluxo de Dados
 
-## Para quem está chegando agora
-
-Se você **nunca mexeu** com Docker, Node-RED ou InfluxDB, siga esta ordem:
-1. Leia o **[GLOSSARIO.md](docs/GLOSSARIO.md)** — termos técnicos em linguagem simples.
-2. Leia o **[ARQUITETURA.md](docs/ARQUITETURA.md)** — desenho e papel de cada componente.
-3. Leia o **[MANUTENCAO.md](docs/MANUTENCAO.md)** — como ligar, desligar e resolver problemas.
-4. Consulte os **[POPs](docs/POPs/)** — procedimentos operacionais passo a passo.
+```mermaid
+graph LR
+    CLP[CLP / PLC] -- Modbus TCP --> NR[Node-RED]
+    NR -- HTTP --> Influx[(InfluxDB 3 Core)]
+    Influx -- SQL --> Grafana[Grafana Dashboards]
+    NR -- HTTPS / Long Polling --> Telegram[Telegram API]
+    Telegram -- Relatórios & Comandos --> User((Gestores))
+```
 
 ---
 
@@ -141,7 +132,3 @@ Para adicionar um novo gestor, basta editar o arquivo `config/autorizados.yaml`,
 * 🔧 [Manual de manutenção](docs/MANUTENCAO.md)
 * 📚 [Glossário de termos](docs/GLOSSARIO.md)
 * ⚙️ [Procedimentos Operacionais Padrão (POPs)](docs/POPs/)
-
----
-*Desenvolvido para o ambiente industrial da Usina VHP. Foco em resiliência, segurança cibernética e usabilidade.*
-```
