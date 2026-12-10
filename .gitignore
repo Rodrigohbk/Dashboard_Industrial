@@ -1,5 +1,6 @@
 # Segredos
 .env
+Token.txt
 
 # Bancos de dados binários (Nunca subir)
 data/influxdb3/node0/snapshots
