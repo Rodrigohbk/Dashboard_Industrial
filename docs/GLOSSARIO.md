@@ -1,11 +1,3 @@
-Compreendo perfeitamente! Para um portfólio e para facilitar a leitura da equipe de chão de fábrica, a documentação precisa ser **visualmente atrativa**. Como o GitHub não aceita códigos HTML de cor direta (como `<span style="color:red">`), a melhor prática da indústria para adicionar "cor" e vida ao Markdown é o uso estratégico de **emojis, ícones e destaques visuais** (blockquotes).
-
-Reestruturei o documento usando ícones para categorizar cada termo, cores nos títulos e caixas de destaque. 
-
-Substitua o conteúdo do seu `GLOSSARIO.md` por este:
-
----
-
 # 📚 Glossário de Termos Técnicos — Usina VHP
 
 Este documento explica, em linguagem simples e direta, os termos técnicos usados na nossa aplicação de monitoramento, automação e relatórios. 
