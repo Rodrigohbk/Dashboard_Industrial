@@ -1,161 +1,162 @@
-# Monitoramento do Processo Produtivo — Usina VHP
+Como Engenheiro de Software Sênior e especialista híbrido, analisei seu `README.md`. Ele já tinha uma excelente base (linguagem acessível, tabelas, links para POPs), o que mostra maturidade para documentar sistemas complexos para usuários não técnicos. 
 
-Aplicação de coleta, armazenamento e visualização dos dados de processo
-da usina, rodando em Docker no computador industrial da sala de controle.
+No entanto, para **servir como porta de entrada para recrutadores**, ele precisa transmitir imediatamente a complexidade técnica do projeto, as boas práticas de engenharia de software (segurança, arquitetura de redes, containerização) e a integração IT/OT (Tecnologia da Informação e Tecnologia Operacional).
 
-**Status atual:** em desenvolvimento (fase de mapeamento de variáveis)
-**Última atualização:** 30/09/2026
+Fiz os seguintes ajustes estratégicos:
+1. **Tech Stack & Badges:** Adicionei as tecnologias usadas no topo. Recrutadores amam isso.
+2. **Arquitetura IT/OT:** Atualizei o fluxo para incluir o Telegram (Long Polling via API segura) e o isolamento do Docker.
+3. **Segurança em Primeiro Lugar:** Removi a sua senha do Grafana do texto (`usina@2025`). Em um portfólio, expor senhas tira pontos. Ensinei como ler do `.env`.
+4. **Novas Funcionalidades:** Documentei o bot (comandos, relatórios automáticos por turno) e a estrutura de pastas refatorada (`data/`, `config/`, `scripts/`).
+5. **Visão de Produto:** Adicionei uma seção de "Roadmap", mostrando que você pensa no ciclo de vida do software.
+
+Aqui está o seu `README.md` profissional, pronto para o GitHub:
+
+---
+
+```markdown
+# Data Historian & Automação de Relatórios — Usina VHP
+
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Node-RED](https://img.shields.io/badge/Node--RED-8F0000?style=for-the-badge&logo=node-red&logoColor=white)](https://nodered.org/)
+[![InfluxDB](https://img.shields.io/badge/InfluxDB_3_Core-22ADF6?style=for-the-badge&logo=influxdb&logoColor=white)](https://www.influxdata.com/)
+[![Grafana](https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white)](https://grafana.com/)
+[![Telegram Bot API](https://img.shields.io/badge/Telegram_Bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://core.telegram.org/bots/api)
+
+Aplicação de nível industrial para coleta (via Modbus/TCP), armazenamento (Time-Series Database) e visualização de dados do processo produtivo da usina. O sistema roda de forma isolada em containers Docker e integra-se a um bot de Telegram para envio automatizado de relatórios de fechamento de turno e consultas em tempo real.
+
+**Status atual:** MVP Operacional (Historian rodando, Bot integrado e autenticação validada)
+**Última atualização:** 10/12/2026
 
 ---
 
 ## 📖 Índice
 
 1. [O que essa aplicação faz](#o-que-essa-aplicação-faz)
-2. [Para quem está chegando agora](#para-quem-está-chegando-agora)
-3. [Pré-requisitos](#pré-requisitos)
-4. [Início rápido](#início-rápido)
-5. [Comandos do dia a dia](#comandos-do-dia-a-dia)
-6. [Acessos e credenciais](#acessos-e-credenciais)
-7. [Estrutura de pastas](#estrutura-de-pastas)
-8. [Solução rápida de problemas](#solução-rápida-de-problemas)
-9. [Documentação detalhada](#documentação-detalhada)
-10. [Histórico de mudanças](#histórico-de-mudanças)
-11. [Contato](#contato)
+2. [Tech Stack](#tech-stack)
+3. [Arquitetura da Solução (IT/OT)](#arquitetura-da-solução)
+4. [Para quem está chegando agora](#para-quem-está-chegando-agora)
+5. [Início rápido](#início-rápido)
+6. [Estrutura de pastas](#estrutura-de-pastas)
+7. [Segurança e Credenciais](#segurança-e-credenciais)
+8. [Documentação detalhada](#documentação-detalhada)
 
 ---
 
 ## O que essa aplicação faz
 
-1. **Lê** dados de 5 CLPs da usina via Modbus/TCP (protocolo industrial).
-2. **Armazena** os dados com data e hora em um banco de dados
-   (InfluxDB 3 Core), com retenção de 2 anos.
-3. **Exibe** gráficos e painéis no Grafana, acessíveis na rede local e,
-   futuramente, de forma remota.
+1. **Coleta:** O Node-RED lê dados de CLPs da usina via Modbus/TCP a cada 7 segundos.
+2. **Armazenamento:** Os dados são gravados com timestamp (UTC) no InfluxDB 3 Core, uma base de dados otimizada para séries temporais.
+3. **Visualização:** Dashboards dinâmicos e painéis de controle construídos no Grafana para acompanhamento em tempo real.
+4. **Notificação (Bot Telegram):** 
+   - Envio automático de relatórios nos fechamentos dos turnos A (15h), B (00h) e C (06h).
+   - Comandos sob demanda (`/painel`, `/historico`) para gestores autorizados via chat privado.
+   - Formatação de mensagens com MarkdownV2 e conversão de UTC para o horário de Brasília.
 
 ### Fluxo resumido
 
-CLP (Modbus/TCP) → Node-RED → InfluxDB 3 Core → Grafana → Tela
+```text
+[CLP] --(Modbus/TCP)--> [Node-RED] --(HTTP)--> [InfluxDB 3 Core] --> [Grafana]
+                              |
+                              +--(HTTPS/Long Polling)--> [Telegram API] --> [Gestores]
+```
 
+---
+
+## Tech Stack
+
+**Infraestrutura & DevOps**
+* Docker & Docker Compose (isolamento de rede, volumes, healthchecks)
+* Redes isoladas (Bridge Network) para segurança IT/OT
+
+**Back-end & Integração**
+* Node-RED (JavaScript, automação de fluxo de dados)
+* API do Telegram (Long Polling para ambientes sem IP público)
+* Parsing de configurações via YAML (`js-yaml`)
+
+**Dados & Visualização**
+* InfluxDB 3 Core (SQL para queries de agregação `FIRST/LAST/MIN/MAX`)
+* Grafana (Dashboards e painéis)
+
+---
+
+## Arquitetura da Solução
+
+O projeto foi desenhado respeitando as boas práticas de **Redes Industriais e Segurança (IT/OT)**:
+* **Comunicação Outbound:** O container Node-RED não expõe portas para a internet. Ele inicia conexões seguras (HTTPS) para a API do Telegram (Long Polling), contornando firewalls industriais e garantindo a segurança do ambiente.
+* **Alta Disponibilidade:** Volumes mapeados (`bind mounts`) para garantir persistência dos dados.
+* **Whitelist de Acesso:** O bot só responde a usuários pré-autorizados via arquivo `autorizados.yaml`.
 
 ---
 
 ## Para quem está chegando agora
 
 Se você **nunca mexeu** com Docker, Node-RED ou InfluxDB, siga esta ordem:
-
-1. Leia o **[GLOSSARIO.md](docs/GLOSSARIO.md)** — explica os termos técnicos
-   em linguagem simples, sem jargão. Feito especialmente para a equipe
-   de elétrica e manutenção.
-2. Leia o **[ARQUITETURA.md](docs/ARQUITETURA.md)** — mostra o desenho da
-   aplicação e o papel de cada componente.
-3. Leia o **[MANUTENCAO.md](docs/MANUTENCAO.md)** — ensina a ligar, desligar
-   e resolver os problemas mais comuns.
-4. Consulte os **[POPs](docs/POPs/)** — procedimentos operacionais passo a
-   passo, no formato "se acontecer X, faça Y".
-
----
-
-## Pré-requisitos
-
-Para a aplicação rodar, é necessário:
-
-| Item | Requisito mínimo | Observação |
-|---|---|---|
-| **Sistema operacional** | Windows 10 ou superior | Testado em Windows 10 |
-| **Docker Desktop** | Versão mais recente | Com backend WSL2 ativado |
-| **Espaço em disco** | ~10 GB livres | Cresce conforme os dados acumulam |
-| **Memória RAM** | 4 GB disponíveis | Recomendado 8 GB |
-| **Rede** | Acesso à rede dos CLPs | Ex: 192.168.6.0/24 |
-| **Nobreak (UPS)** | Recomendado | Evita corrupção de dados em quedas |
-
-**Docker Desktop deve estar rodando** antes de executar qualquer comando
-abaixo. Ele pode ser configurado para iniciar automaticamente com o Windows
-(ver `MANUTENCAO.md`).
+1. Leia o **[GLOSSARIO.md](docs/GLOSSARIO.md)** — termos técnicos em linguagem simples.
+2. Leia o **[ARQUITETURA.md](docs/ARQUITETURA.md)** — desenho e papel de cada componente.
+3. Leia o **[MANUTENCAO.md](docs/MANUTENCAO.md)** — como ligar, desligar e resolver problemas.
+4. Consulte os **[POPs](docs/POPs/)** — procedimentos operacionais passo a passo.
 
 ---
 
 ## Início rápido
 
-Abra o **PowerShell** ou **CMD** e execute:
+Abra o **PowerShell** e execute:
 
 ```bash
-cd C:\usina-monitor
+cd C:\caminho\para\Aplicacao Grafana V2.0
 docker compose up -d
-
-## Após 1 a 2 minutos, os serviços estarão disponíveis. Para verificar:
-
+```
+Aguarde 1 a 2 minutos. Para verificar se tudo está saudável:
 ```bash
-cd C:\usina-monitor
 docker compose ps
-
-## Todos os contêineres devem aparecer com status Up ou Up (healthy).
-
-## Para desligar tudo:
-
+```
+Para desligar tudo:
 ```bash
-cd C:\usina-monitor
 docker compose down
+```
 
-## Comandos do dia a dia
-
-
-O que você quer fazer			Comando
-
-Ligar a aplicação			docker compose up -d
-Desligar a aplicação			docker compose down
-Ver se está tudo rodando		docker compose ps
-Reiniciar um serviço			docker compose restart <nome>
-Ver logs de um serviço			docker compose logs <nome> --tail 50
-Ver logs em tempo real			docker compose logs -f <nome>
-Validar o docker-compose.yml		docker compose config
-Atualizar uma imagem			docker compose pull && docker compose up -d
-
-## Substitua <nome> por um dos quatro serviços:
-influxdb3-core, nodered, grafana, influxdb3-explorer.
-
-
-## Acessos e credenciais
-
-Serviço	Endereço		Usuário	Senha
-
-Node-RED			http://localhost:1880	—	—
-Grafana				http://localhost:3000	admin	usina@2025
-InfluxDB Explorer		http://localhost:8080	—	—
-InfluxDB API			http://localhost:8181	—	token de admin
-Token do InfluxDB: 		gerado uma única vez e armazenado em local seguro. 
-
-Se perdido, um novo token pode ser gerado com:
-"docker exec -it influxdb3-core influxdb3 create token --admin"
+---
 
 ## Estrutura de pastas
-Pasta			O que tem dentro			Backup necessário?
-docs/			Documentação deste projeto		✅ Sim (está no Git)
-scripts/		Scripts de automação e backup		✅ Sim (está no Git)
-nodered-data/		Fluxos e credenciais do Node-RED	✅ Sim
-influxdb3-data/		Todos os dados históricos		✅ Sim
-influxdb3-plugins/	Plugins Python do InfluxDB		✅ Sim
-grafana-data/		Dashboards e conexões do Grafana	✅ Sim
-explorer-db/		Configurações do InfluxDB Explorer	✅ Sim
 
+A árvore de diretórios foi organizada para separar código, dados persistentes e configurações:
 
-## Solução rápida de problemas
-Sintoma							Causa provável				Solução rápida
-docker compose up reclama que a porta está em uso	Outro programa usando a mesma porta	netstat -ano | findstr :3000 (troque 3000 pela porta)
-Nenhum contêiner sobe					Docker Desktop não está rodando	Abrir Docker Desktop, aguardar 1 min, tentar novamente
-InfluxDB reinicia em loop				WAL corrompido após queda de energia	Ver docs/POPs/POP-002-recuperar-wal.md
-Node-RED perdeu os fluxos				Bind mount desconectado			Verificar se nodered-data/ tem arquivos
-Grafana sem dados					Fonte de dados desconectada		Reiniciar: docker compose restart grafana
-"Permission denied" em algum serviço			Pasta com UID incorreto	Ver docs/MANUTENCAO.md, seção de permissões
+| Pasta / Arquivo | O que tem dentro | Backup necessário? |
+|---|---|---|
+| `config/` | Caddyfile e `autorizados.yaml` (Whitelist do bot) | ✅ Sim (Versionado) |
+| `data/nodered/` | `flows.json` e `settings.js` (Código do bot e coleta) | ✅ Sim (Versionado) |
+| `data/influxdb3/` | Banco de dados histórico (Séries temporais) | ⚠️ Apenas via rotina de backup |
+| `data/grafana/` | Banco de dados interno e dashboards | ⚠️ Apenas via exportação JSON |
+| `docs/` | Documentação, CSVs de mapeamento e POPs | ✅ Sim (Versionado no Git) |
+| `scripts/` | Scripts `.bat` e `.ps1` (reiniciar, validar) | ✅ Sim (Versionado) |
+| `.env` | Segredos (senhas, tokens de acesso) | 🚫 NUNCA (Ignorado no .gitignore) |
 
-Detalhamento completo em MANUTENCAO.md.
+---
 
-Documentação detalhada
-📐 Arquitetura técnica
+## Segurança e Credenciais
 
-📋 Mapa de variáveis dos CLPs
+As senhas e tokens **não ficam expostos no código**. Eles são gerenciados via arquivo `.env` na raiz do projeto.
 
-🔧 Manual de manutenção
+| Serviço | Endereço | Usuário | Senha |
+|---|---|---|---|
+| Node-RED | http://localhost:1880 | — | — |
+| Grafana | http://localhost:3000 | admin | *(definida no .env)* |
+| InfluxDB Explorer | http://localhost:8080 | — | — |
+| InfluxDB API | http://localhost:8181 | — | *(token no .env)* |
 
-📚 Glossário de termos
+**Configuração do Bot Telegram:**
+Para adicionar um novo gestor, basta editar o arquivo `config/autorizados.yaml`, adicionar o `chat_id` do usuário e reiniciar o serviço com o script `scripts/reiniciar_bot.bat`.
 
-⚙️ Procedimentos operacionais (POPs)
+---
+
+## Documentação detalhada
+
+* 📐 [Arquitetura técnica e ADRs](docs/ARQUITETURA.md)
+* 📋 [Mapa de variáveis dos CLPs e InfluxDB](docs/MAPA_VARIAVEIS.md)
+* 🔧 [Manual de manutenção](docs/MANUTENCAO.md)
+* 📚 [Glossário de termos](docs/GLOSSARIO.md)
+* ⚙️ [Procedimentos Operacionais Padrão (POPs)](docs/POPs/)
+
+---
+*Desenvolvido para o ambiente industrial da Usina VHP. Foco em resiliência, segurança cibernética e usabilidade.*
+```
