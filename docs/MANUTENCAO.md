@@ -138,10 +138,10 @@ Os POPs são manuais aprofundados para resolver problemas específicos. Eles est
 
 - 📄 **POP-001** — Ligar/Desligar a aplicação e verificar status.
 - 📄 **POP-002** — Recuperar de WAL corrompido (falta de energia).
-- 📄 **POP-003** — Trocar token do InfluxDB no Node-RED.
-- 📄 **POP-004** — Configurar backup automático.
-- 📄 **POP-005** — Adicionar ou Remover Gestor (Whitelist)
-- 📄 **POP-006** — Trocar o Token do Bot (Emergência de Segurança)
+- 📄 **POP-003** — Trocar token do InfluxDB e Telegram.
+- 📄 **POP-004** — Migrar Aplicação para outro Computador.
+- 📄 **POP-005** — Adicionar ou Remover Gestor (Whitelist).
+- 📄 **POP-006** — Bot do Telegram Parou de Responder (Solução de Problemas).
 
 ---
 **Última atualização:** 10/12/2026  
