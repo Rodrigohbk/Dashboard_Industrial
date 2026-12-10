@@ -2,46 +2,45 @@
 
 Este documento descreve a topologia, o fluxo de dados e as decisões de engenharia de software (ADRs) aplicadas ao sistema de monitoramento e automação da Usina VHP. O projeto atua na fronteira entre **IT (Information Technology)** e **OT (Operational Technology)**, garantindo coleta de dados industriais com segurança cibernética.
 
----
-
 ## 1. Visão Geral da Topologia
 
-O ecossistema é dividido em três camadas principais: **Coleta (Edge)**, **Armazenamento & Processamento** e **Apresentação**.
+O ecossistema é dividido em três camadas principais: **Coleta (Edge)**, **Armazenamento & Processamento** e **Apresentação**. 
+
+Para otimizar o tráfego na rede industrial, adotamos uma **Topologia de Agregação**. O Node-RED realiza a coleta em um único ponto (CLP Mestre da Fábrica), que já centraliza as informações dos demais CLPs da usina.
 
 ```mermaid
 graph TD
-    subgraph Camada de Campo (OT)
-        CLP1[CLP Caldeira]
-        CLP2[CLP Moenda]
-        CLP3[CLP Evaporação]
-        CLP4[CLP Fábrica]
-        CLP5[CLP Gerador]
+    subgraph Campo["Camada de Campo (OT) - Rede Industrial"]
+        CLP_Master["CLP Fábrica<br>(Mestre / Agregador)"]
+        CLP_Caldeira["CLP Caldeira"]
+        CLP_Moenda["CLP Moenda"]
+        CLP_Evap["CLP Evaporação"]
+        CLP_Gerador["CLP Gerador"]
+
+        CLP_Caldeira <-->|"Modbus/TCP"| CLP_Master
+        CLP_Moenda <-->|"Modbus/TCP"| CLP_Master
+        CLP_Evap <-->|"Modbus/TCP"| CLP_Master
+        CLP_Gerador <-->|"Modbus/TCP"| CLP_Master
     end
 
-    subgraph Docker Host - Rede Isolada
-        NR[Node-RED<br>Coleta & Automação]
-        DB[(InfluxDB 3 Core<br>Historian)]
-        GF[Grafana<br>Dashboards]
-        EXP[InfluxDB Explorer<br>Admin]
+    subgraph Docker["Servidor Industrial - Docker Host"]
+        NR["Node-RED<br>Coleta & Automação"]
+        DB[("InfluxDB 3 Core<br>Historian")]
+        GF["Grafana<br>Dashboards"]
+        EXP["InfluxDB Explorer<br>Admin"]
     end
 
-    subgraph Camada Externa (IT)
-        TG[Telegram API<br>Cloud]
-        User((Gestores<br>Celular))
+    subgraph Externo["Camada Externa (IT)"]
+        TG["Telegram API<br>Cloud"]
+        User(("Gestores<br>Celular"))
     end
 
-    NR <-->|Modbus/TCP:502| CLP1
-    NR <-->|Modbus/TCP:502| CLP2
-    NR <-->|Modbus/TCP:502| CLP3
-    NR <-->|Modbus/TCP:502| CLP4
-    NR <-->|Modbus/TCP:502| CLP5
-    
-    NR -->|HTTP:8181| DB
-    DB -->|SQL / Flight SQL| GF
-    DB -->|SQL| EXP
-    
-    NR <-->|HTTPS:443<br>Long Polling| TG
-    TG <-->|Mensagens| User
+    NR <-->|"Modbus/TCP:502<br>IP: 192.168.6.231"| CLP_Master
+    NR -->|"HTTP:8181"| DB
+    DB -->|"SQL / Flight SQL"| GF
+    DB -->|"SQL"| EXP
+    NR <-->|"HTTPS:443<br>Long Polling"| TG
+    TG <-->|"Mensagens"| User
 ```
 
 ---
@@ -86,6 +85,12 @@ São **5 CLPs Citrino FX (FERTRON)** distribuídos pelos setores. Todos responde
 ---
 
 ## 3. Decisões de Arquitetura (ADRs)
+
+### Por que a Coleta é Centralizada no CLP da Fábrica? (Topologia de Agregação)
+Durante o mapeamento da rede, identificamos que os 5 CLPs da usina já estavam interligados via Modbus TCP, sendo o CLP da Fábrica o **mestre** da rede, responsável por consolidar os dados e calcular os totalizadores da usina.
+*   **O Problema:** Se o Node-RED iniciasse requisições de *polling* para os 5 CLPs simultaneamente a cada 7 segundos, o tráfego de broadcast na rede industrial aumentaria drasticamente, podendo causar latência ou perda de pacotes no supervisório da usina.
+*   **A Solução:** Decidimos centralizar a coleta. O Node-RED conecta-se **exclusivamente** ao CLP da Fábrica (IP `192.168.6.231`), de onde extrai as informações consolidadas de toda a usina.
+*   **Benefícios:** Redução drástica do tráfego Modbus TCP, menor latência, menor risco de indisponibilidade da rede OT e simplificação do fluxo de dados (apenas um *endpoint* de coleta).
 
 ### Por que Docker e Bind Mounts?
 *   **Isolamento e Portabilidade:** O `docker-compose.yml` documenta toda a infraestrutura como código (IaC).
