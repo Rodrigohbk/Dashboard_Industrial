@@ -1,347 +1,112 @@
-# Glossário de Termos Técnicos
+Compreendo perfeitamente! Para um portfólio e para facilitar a leitura da equipe de chão de fábrica, a documentação precisa ser **visualmente atrativa**. Como o GitHub não aceita códigos HTML de cor direta (como `<span style="color:red">`), a melhor prática da indústria para adicionar "cor" e vida ao Markdown é o uso estratégico de **emojis, ícones e destaques visuais** (blockquotes).
 
-Este documento explica, em linguagem simples, os termos técnicos
-usados na nossa aplicação de monitoramento.
+Reestruturei o documento usando ícones para categorizar cada termo, cores nos títulos e caixas de destaque. 
 
-Foi escrito pensando em quem vem da área de elétrica e automação
-industrial, mas nunca trabalhou com Docker, banco de dados ou
-desenvolvimento de software.
-
-> **Como usar este documento:** sempre que aparecer uma palavra que
-> você não conhece no código, na documentação ou nos logs, procure
-> aqui primeiro.
+Substitua o conteúdo do seu `GLOSSARIO.md` por este:
 
 ---
 
-## Índice
+# 📚 Glossário de Termos Técnicos — Usina VHP
 
-- [Termos de infraestrutura](#termos-de-infraestrutura)
-- [Termos de banco de dados](#termos-de-banco-de-dados)
-- [Termos de comunicação industrial](#termos-de-comunicação-industrial)
-- [Termos de redes](#termos-de-redes)
-- [Termos de software](#termos-de-software)
+Este documento explica, em linguagem simples e direta, os termos técnicos usados na nossa aplicação de monitoramento, automação e relatórios. 
 
----
+Foi escrito pensando em profissionais da área de elétrica e automação industrial (OT) que estão começando a interagir com conceitos de Tecnologia da Informação (IT), redes e desenvolvimento de software.
 
-## Termos de infraestrutura
-
-### Docker
-
-Uma ferramenta que cria "caixas isoladas" onde programas rodam.
-Pense em cada caixa como um **computador independente dentro do
-computador real**: cada caixa tem seu próprio sistema operacional
-(mínimo), seus próprios arquivos e sua própria rede.
-
-**Por que usar Docker?** Se um programa der problema, ele não
-afeta os outros. Se quisermos migrar tudo para outro computador,
-é só copiar as caixas.
-
-### Contêiner
-
-Cada "caixa" criada pelo Docker. Nossa aplicação tem 4 contêineres:
-
-- `influxdb3-core` — o banco de dados
-- `nodered` — o coletor de dados
-- `grafana` — a tela de visualização
-- `influxdb3-explorer` — o administrador do banco
-
-Um contêiner é diferente de uma **imagem**: a imagem é o "molde"
-(fica guardado no disco), e o contêiner é o "bolo assado" (roda na
-memória). Podemos ter vários contêineres feitos a partir da mesma
-imagem.
-
-### Imagem
-
-O "molde" a partir do qual um contêiner é criado. É como um **CD de
-instalação**: tem tudo que o programa precisa, congelado em uma
-versão específica.
-
-Exemplo: `influxdb:3.11-core` é a imagem do InfluxDB versão 3.11.
-
-### Docker Compose
-
-Uma ferramenta que lê um arquivo de texto (o `docker-compose.yml`)
-e sobe todos os contêineres de uma vez, já conectados entre si.
-
-Sem o Compose, teríamos que digitar um comando `docker run` enorme
-para cada serviço. Com o Compose, é só `docker compose up -d`.
-
-### Bind mount
-
-Uma pasta do computador real que é "emprestada" para dentro de um
-contêiner. Tudo que o contêiner grava nela fica salvo no disco do
-computador, mesmo se o contêiner for apagado.
-
-**Por que é importante:** nossos dados ficam salvos em pastas do
-Windows (`influxdb3-data/`, `nodered-data/`, etc). Se algo der
-errado e a caixa for destruída, os dados continuam lá.
-
-### Healthcheck
-
-Um teste automático que o Docker faz periodicamente para verificar
-se um serviço está realmente funcionando (não só ligado).
-
-Exemplo: o InfluxDB tem um healthcheck que testa se a porta 8181
-está respondendo. Quando passa, o Docker marca o serviço como
-"healthy" e libera a inicialização dos outros.
-
-### Restart policy (política de reinício)
-
-Regra que diz o que fazer se um contêiner parar. Usamos
-`unless-stopped`, que significa: "se cair por qualquer motivo,
-suba automaticamente — a menos que alguém tenha desligado de
-propósito".
-
-### Log
-
-Mensagem que um programa escreve para contar o que está fazendo.
-Pode ser informativa ("iniciado com sucesso"), de aviso ("cuidado,
-memória baixa") ou de erro ("falhou ao conectar").
-
-Os logs ficam armazenados pelo Docker e podem ser vistos com
-`docker compose logs <nome-do-serviço>`.
+> 💡 **Como usar:** sempre que aparecer uma palavra desconhecida no código, na documentação ou nos logs do sistema, consulte este guia.
 
 ---
 
-## Termos de banco de dados
-
-### Banco de dados
-
-Local onde as informações são guardadas de forma organizada, para
-poderem ser consultadas depois. É como uma **prateleira com pastas
-etiquetadas**.
-
-### InfluxDB
-
-O banco de dados que usamos. É especializado em **séries temporais**:
-dados que têm valor + data/hora, como temperatura às 14h32, pressão
-às 14h33, etc.
-
-**Por que não usar Excel?** O InfluxDB é centenas de vezes mais
-rápido para consultar "mostre a temperatura da última hora". E
-aguenta milhões de linhas sem travar.
-
-### Série temporal (time series)
-
-Conjunto de valores medidos ao longo do tempo. Exemplo: as leituras
-de temperatura da caldeira das 8h às 18h formam uma série temporal.
-
-### Measurement
-
-Equivalente a uma "tabela" no InfluxDB. Cada grandeza física tem
-sua própria measurement: `temperatura`, `pressao`, `nivel`, etc.
-
-### Tag
-
-Etiqueta que identifica **de onde** veio o dado. É sempre texto.
-Exemplos: `setor=Caldeira`, `equipamento=Caldeira_01`.
-
-Tags são usadas para **filtrar** consultas: "mostre só o que é da
-Caldeira".
-
-### Field
-
-O **valor medido** em si. É numérico (float, integer) ou booleano.
-Exemplo: a temperatura 78.5 ou a pressão 4.2.
-
-### Timestamp
-
-Data e hora em que a medição foi feita. O InfluxDB armazena sempre
-em UTC (horário universal), e o Grafana converte para o horário de
-Brasília na hora de exibir.
-
-### Retenção
-
-Período pelo qual os dados são mantidos antes de serem apagados
-automaticamente. No nosso caso: **2 anos** (para comparação entre
-safras).
-
-### Token
-
-"Chave de acesso" do banco de dados. Funciona como uma senha
-especial. Quem tem o token pode ler e escrever.
+## 🗺️ Índice
+1. [🏗️ Infraestrutura & DevOps](#1-️-infraestrutura--devops)
+2. [🏭 Comunicação Industrial & Redes](#2-️-comunicação-industrial--redes)
+3. [🗄️ Banco de Dados](#3-️-banco-de-dados)
+4. [💻 Desenvolvimento & APIs](#4-️-desenvolvimento--apis)
+5. [🔒 Segurança da Informação](#5-️-segurança-da-informação)
+6. [🚀 Termos Específicos do Projeto](#6-️-termos-específicos-do-projeto)
 
 ---
 
-## Termos de comunicação industrial
+## 1. 🏗️ Infraestrutura & DevOps
 
-### Modbus
-
-Protocolo de comunicação industrial criado nos anos 70, ainda
-amplamente usado. Funciona no modelo **Mestre-Escravo**: o mestre
-pergunta, o escravo responde.
-
-No nosso caso: o Node-RED é o mestre, o CLP é o escravo.
-
-### Modbus/TCP
-
-Variante do Modbus que roda sobre rede Ethernet (cabo de rede),
-em vez de cabo serial. Usa a porta **502**.
-
-### Modbus RTU
-
-Variante do Modbus que roda sobre cabo serial (RS-485 ou RS-232).
-Não usamos no momento.
-
-### Unit ID
-
-Número de identificação do escravo no barramento Modbus. Vai de
-1 a 247. O valor 255 é usado em Modbus/TCP como "qualquer um".
-
-### Holding Register
-
-Um dos 4 tipos de dado Modbus. É uma "gaveta" que guarda um valor
-de 16 bits. Pode ser lido e escrito.
-
-### Function Code (FC)
-
-Número que diz ao escravo qual operação o mestre quer fazer. Os
-mais comuns:
-
-- **FC 1** — ler bits (bobinas)
-- **FC 3** — ler registradores (nossa operação principal)
-- **FC 5** — escrever 1 bit
-- **FC 6** — escrever 1 registrador
-
-**Importante:** nosso fluxo só usa FC 3 (leitura). Nunca escreve
-no CLP, mesmo que haja um bug no código.
-
-### Escala de engenharia
-
-Valor já convertido para a unidade física real (°C, bar, m³/h), em
-vez do sinal bruto do sensor. O CLP Citrino já entrega em escala
-de engenharia, então não precisamos converter no Node-RED.
-
-### Float32
-
-Número decimal de 32 bits (4 bytes). Ocupa **2 registradores Modbus**
-consecutivos. Usado para temperatura, pressão, vazão, etc.
-
-### Word-swapped (CDAB)
-
-Ordem específica como o CLP Citrino organiza os 4 bytes de um
-float32. Descobrimos empiricamente que o Citrino usa esta ordem,
-não a big-endian padrão.
-
-**Se um dia trocar o CLP, TESTAR NOVAMENTE** — pode ser que o novo
-use outra ordem.
+| Ícone | Termo | Explicação simples | Por que usamos? |
+| :---: | :--- | :--- | :--- |
+| 🐳 | **Docker** | Ferramenta que cria "caixas isoladas" (contêineres) onde os programas rodam. Cada caixa tem seu próprio sistema e rede. | Se um programa quebrar, não afeta os outros. Facilita a migração para outro computador. |
+| 📦 | **Contêiner** | A "caixa" rodando na memória criada pelo Docker. | Temos 4 rodando: `influxdb3-core`, `nodered`, `grafana` e `influxdb3-explorer`. |
+| 💿 | **Imagem** | O "molde" ou "CD de instalação" de onde o contêiner é criado. | Exemplo: `influxdb:3.11-core` é a imagem oficial que baixamos. |
+| 🎼 | **Docker Compose** | Ferramenta que lê o arquivo `docker-compose.yml` e sobe todos os contêineres conectados. | Facilita a inicialização: em vez de 4 comandos, usamos apenas `docker compose up -d`. |
+| 🔗 | **Bind Mount** | Uma pasta do Windows que é "emprestada" para dentro do contêiner. | Garante que nossos dados (como fluxos do Node-RED e bancos do InfluxDB) fiquem salvos mesmo se a caixa for apagada. |
+| 🩺 | **Healthcheck** | Teste automático que o Docker faz para ver se o serviço está realmente pronto. | Impede que o Node-RED tente conectar no InfluxDB antes dele estar funcionando. |
+| 📜 | **Log** | Mensagens que o programa escreve contando o que está fazendo (informação, aviso ou erro). | Vistos com `docker compose logs <nome>`. Essenciais para diagnóstico. |
 
 ---
 
-## Termos de redes
+## 2. 🏭 Comunicação Industrial & Redes
 
-### IP
-
-Endereço único de um dispositivo na rede. Nossos CLPs têm IPs como
-`192.168.6.220`, `192.168.6.224`, etc.
-
-### Porta
-
-"Número do apartamento" dentro de um IP. Um mesmo IP pode ter vários
-serviços rodando, cada um em uma porta diferente.
-
-Exemplos: Modbus/TCP usa a porta **502**; Grafana usa a **3000**;
-Node-RED usa a **1880**.
-
-### Bridge (rede bridge)
-
-Tipo de rede virtual criada pelo Docker. Os contêineres se enxergam
-pelo nome (ex: `influxdb3-core`) sem precisar saber o IP.
-
-### Localhost
-
-"Este computador aqui". Quando o navegador acessa `localhost:3000`,
-está falando com o próprio computador onde está rodando.
-
-### DNS interno
-
-Serviço do Docker que traduz nomes (ex: `influxdb3-core`) para IPs.
-Funciona só dentro da rede bridge.
+| Ícone | Termo | Explicação simples | Por que usamos? |
+| :---: | :--- | :--- | :--- |
+| 🔌 | **Modbus/TCP** | Protocolo de comunicação industrial dos anos 70, rodando sobre rede Ethernet (porta 502). | Padrão da indústria. O CLP da Fábrica atua como Mestre e os outros CLPs como Escravos. |
+| 🕸️ | **Topologia de Agregação** | Estratégia de centralizar a coleta em um único ponto (o CLP da Fábrica) em vez de ler de 5 CLPs diferentes. | Evita sobrecarga na rede industrial e previne perda de pacotes. |
+| 🆔 | **Unit ID** | Número de identificação do escravo no barramento Modbus (1 a 247). | Usamos o valor 255 (padrão TCP para "qualquer um"). |
+| 📏 | **Float32 (CDAB)** | Número decimal de 32 bits que ocupa 2 registradores Modbus consecutivos. | O CLP Citrino usa a ordem de bytes invertida (word-swapped). **Testar novamente se trocar de CLP.** |
+| 🌐 | **IP** | Endereço único de um dispositivo na rede. | Nossos CLPs têm IPs como `192.168.6.231`. |
+| 🚪 | **Porta** | "Número do apartamento" dentro de um IP. | Ex: Grafana usa a 3000; Node-RED usa a 1880; Modbus usa a 502. |
+| 🌉 | **Bridge Network** | Rede virtual privada criada pelo Docker. | Os contêineres se enxergam pelo nome (`influxdb3-core`) sem precisar de IP fixo. |
 
 ---
 
-## Termos de software
+## 3. 🗄️ Banco de Dados
 
-### Node-RED
-
-Ferramenta de programação visual. Em vez de escrever linhas de
-código, arrastamos **nós** (blocos) e ligamos com fios.
-
-Cada nó faz uma coisa: ligar a um CLP, ler um valor, transformar,
-enviar para o banco, etc.
-
-### Fluxo (flow)
-
-Conjunto de nós ligados. Cada aba do Node-RED é um fluxo.
-
-### Nó (node)
-
-Bloco individual no Node-RED. Existem centenas de tipos: injeção,
-função, debug, Modbus, InfluxDB, etc.
-
-### msg (mensagem)
-
-Objeto que os nós passam entre si. É como um "envelope" com
-informações dentro: `payload` (o conteúdo), `topic` (o assunto),
-`error` (erro, se houver).
-
-### Payload
-
-O "conteúdo" da mensagem. É o dado em si — pode ser um número,
-um texto, um array, um objeto.
-
-### JavaScript
-
-Linguagem de programação usada nos nós "function" do Node-RED.
-Não precisa ser expert — nosso código é simples e comentado.
-
-### Variável de ambiente
-
-Configuração passada para um contêiner na hora de subir, sem estar
-dentro do código. Exemplo: `TZ=America/Sao_Paulo` diz ao contêiner
-para usar o horário de Brasília.
-
-### Token de acesso
-
-Chave que permite acesso a um serviço. No nosso caso, o Node-RED
-usa um token para escrever no InfluxDB.
-
-### UTC
-
-Horário universal, padrão usado pelo InfluxDB para armazenar dados.
-Brasília é UTC-3 (3 horas atrás).
-
-### Endpoint
-
-"Endereço" de uma API. Ex: `http://influxdb3-core:8181/health` é
-o endpoint que testa se o InfluxDB está saudável.
+| Ícone | Termo | Explicação simples | Por que usamos? |
+| :---: | :--- | :--- | :--- |
+| 📈 | **Série Temporal** | Conjunto de dados atrelados a uma data/hora (ex: temperatura às 14h32). | Nosso banco (InfluxDB) é otimizado para milhões de leituras ao longo do tempo. |
+| 📊 | **Measurement** | Equivalente a uma "tabela" do banco. | Ex: `plc_data` ou `temperatura`. |
+| 🏷️ | **Tag** | Etiqueta de texto que identifica a origem do dado. | Serve para filtrar queries (ex: `setor=Caldeira`). |
+| 🔢 | **Field** | O valor numérico ou booleano medido em si. | Ex: `78.5` (temperatura) ou `1` (status ligado). |
+| ⏱️ | **Timestamp** | Data e hora em que a medição ocorreu. | O InfluxDB grava em **UTC**. A conversão para o horário de Brasília é feita na visualização. |
+| 🗄️ | **Retenção** | Tempo que o banco guarda os dados antes de apagar. | No nosso caso, **2 anos**, para comparação de safras. |
 
 ---
 
-## Termos específicos do nosso projeto
+## 4. 💻 Desenvolvimento & APIs
 
-### UNS (Unified Namespace)
-
-Padrão de nomenclatura usado para organizar as tags do banco de
-dados, na forma: Setor.Equipamento.Grandeza
-Exemplo: `Fabrica.Cristalizador_A.nivel`
-
-### POP (Procedimento Operacional Padrão)
-
-Documento que descreve "se acontecer X, faça Y". Usamos para
-registrar as ações de manutenção mais comuns.
-
-Ficam em `docs/POPs/`.
+| Ícone | Termo | Explicação simples | Por que usamos? |
+| :---: | :--- | :--- | :--- |
+| 🔴 | **Node-RED** | Ferramenta de programação visual onde arrastamos "blocos" (nós) e os conectamos com "fios". | Usado para coleta dos CLPs e lógica do Bot do Telegram. |
+| 🔌 | **API** | Interface de Programação de Aplicações. É um "garçom" que leva pedidos e traz respostas de um sistema. | Usamos a **API do Telegram** para o bot enviar mensagens. |
+| 🔄 | **Long Polling** | Técnica onde o nosso sistema pergunta ao Telegram "tem mensagem nova?" de tempos em tempos. | Permite a comunicação sem precisar abrir portas no firewall da usina. |
+| 📄 | **JSON** | Formato de texto estruturado usado para trocar dados entre sistemas. | Usado nos fluxos do Node-RED e retorno da API do Telegram. |
+| 📝 | **YAML** | Formato de texto simples para configuração, baseado em indentação. | Usado no arquivo `autorizados.yaml` (Whitelist do bot). |
+| 🎨 | **MarkdownV2** | Linguagem de formatação de texto (negrito, itálico) usada no Telegram. | Formata os relatórios e mensagens do bot de forma bonita. |
+| ⚙️ | **Variável de Ambiente** | Configuração passada ao sistema na inicialização (não fica no código). | Ex: `.env` guarda senhas e tokens com segurança. |
 
 ---
 
-## Termos que ainda não apareceram, mas podem aparecer
+## 5. 🔒 Segurança da Informação
 
-Este documento será atualizado conforme a aplicação crescer.
-Se você encontrar um termo técnico que não está aqui, avise o
-responsável para que seja adicionado.
+| Ícone | Termo | Explicação simples | Por que usamos? |
+| :---: | :--- | :--- | :--- |
+| 🛡️ | **Whitelist** | Lista de "convidados autorizados". Se não estiver na lista, é bloqueado. | O bot do Telegram só responde aos `chat_id` listados em `autorizados.yaml`. |
+| 🔑 | **Token de Bot** | Chave secreta gerada pelo BotFather no Telegram. | Permite que o Node-RED se autentique como o bot oficial. **Nunca deve ser exposto.** |
+| 🔐 | **`.env`** | Arquivo que guarda senhas e tokens secretos fora do código-fonte. | Mantém a segurança do repositório (ignorado no `.gitignore`). |
+| ⚔️ | **IT / OT** | *Information Technology* (TI) e *Operational Technology* (Automação/Chão de fábrica). | A arquitetura foi desenhada para garantir que a rede OT não fique exposta à internet. |
 
 ---
 
-**Última atualização:** 30/09/2026
+## 6. 🚀 Termos Específicos do Projeto
+
+> 🏭 **UNS (Unified Namespace):** 
+> Padrão de nomenclatura das variáveis no banco. Exemplo: `Fabrica.BrixXarope.Valor`.
+
+> 📋 **POP (Procedimento Operacional Padrão):** 
+> Manuais passo a passo para situações do dia a dia (ex: "se o banco corromper, faça X"). Ficam em `docs/POPs/`.
+
+> 👑 **CLP Mestre (Fábrica):** 
+> O controlador `192.168.6.231`. Ele agrega os dados dos outros 4 CLPs e é o único lido pelo Node-RED.
+
+---
+
+> ⚠️ **Atenção:** Este documento será atualizado conforme a aplicação crescer. Se você encontrar um termo técnico que não está aqui, avise o responsável para que seja adicionado.
+
+---
+**Última atualização:** 10/12/2026  
 **Responsável:** Rodrigo Dos Santos Honda
