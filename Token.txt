@@ -7,3 +7,37 @@ HTTP Requests Header: Authorization: Bearer apiv3_lJwPKeJpiJbg5bDWDeBMVJepvm8dFL
 Grafana
 login: admin	
 senha: usina@2025
+
+
+Done! Congratulations on your new bot. You will find it at t.me/UsinaAliancaBot. You can now add a description, about section and profile picture for your bot, see /help for a list of commands. By the way, when you've finished creating your cool bot, ping our Bot Support if you want a better username for it. Just make sure the bot is fully operational before you do this.
+
+Use this token to access the HTTP API:
+9248364169:AAGlFlG3KvAXGM6uHMvY_f7mO4Yep9COtD4
+Keep your token secure and store it safely, it can be used by anyone to control your bot.
+
+For a description of the Bot API, see this page: https://core.telegram.org/bots/api
+
+{
+  "ok": true,
+  "result": {
+    "id": 9248364169,
+    "is_bot": true,
+    "first_name": "UsinaAlianca",
+    "username": "UsinaAliancaBot",
+    "active_usernames": [
+      "UsinaAliancaBot"
+    ],
+    "can_join_groups": true,
+    "can_read_all_group_messages": false,
+    "supports_inline_queries": false,
+    "needs_inline_query_location": false,
+    "supports_guest_queries": false,
+    "can_connect_to_business": false,
+    "has_main_web_app": false,
+    "has_topics_enabled": false,
+    "has_topic_sidebar": false,
+    "allows_users_to_create_topics": false,
+    "can_manage_bots": false,
+    "supports_join_request_queries": false
+  }
+}

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Requisitos de Configuração do Windows - AL-FABRICA</title>
+    <style>
+        /* Estilos da Tela (Navegador) */
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+        }
+        .header {
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            color: #0056b3;
+            margin: 0 0 10px 0;
+            font-size: 24px;
+        }
+        .meta-info {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        .meta-info strong {
+            color: #222;
+        }
+        h2 {
+            color: #0056b3;
+            font-size: 18px;
+            margin-top: 30px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+        h3 {
+            font-size: 16px;
+            color: #222;
+            margin-top: 20px;
+        }
+        ul, ol {
+            margin-top: 10px;
+            margin-bottom: 20px;
+        }
+        li {
+            margin-bottom: 8px;
+        }
+        .highlight-box {
+            background-color: #f8f9fa;
+            border-left: 4px solid #0056b3;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .note-box {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .code-block {
+            background-color: #f1f1f1;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            display: block;
+            white-space: pre-wrap;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+        }
+        .footer {
+            margin-top: 50px;
+            font-size: 14px;
+            color: #555;
+        }
+
+        /* REGRAS DE IMPRESSÃO (PDF) */
+        @media print {
+            /* Configura o papel A4 e margens */
+            @page {
+                size: A4;
+                margin: 20mm 15mm;
+            }
+
+            body {
+                padding: 0;
+                font-size: 12pt; /* Tamanho de fonte ideal para leitura impressa */
+            }
+
+            /* Evita que os títulos fiquem sozinhos no final da página */
+            h2, h3 {
+                page-break-after: avoid;
+                page-break-inside: avoid;
+            }
+
+            /* Evita que listas, blocos de código e caixas sejam cortados ao meio */
+            ul, ol, li, .highlight-box, .note-box, .code-block {
+                page-break-inside: avoid;
+            }
+
+            /* Garante que o cabeçalho não seja separado do texto */
+            .header {
+                page-break-inside: avoid;
+            }
+            
+            /* Remove links sublinhados se houver */
+            a {
+                text-decoration: none;
+                color: #333;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Requisitos de Configuração do Computador de Destino</h1>
+        <div class="meta-info"><strong>Assunto:</strong> Configuração de Sistema (Windows) para o Servidor de Monitoramento (AL-FABRICA)</div>
+    </div>
+
+    <p>Prezado Adilson, bom dia.</p>
+    
+    <p>Em complemento à solicitação de rede, encaminho a lista de configurações locais necessárias no computador de destino (<strong>AL-FABRICA</strong>, IP <code>192.168.6.226</code>).</p>
+    
+    <p>Como este PC operará isolado na Rede Industrial, a aplicação será instalada via pacote offline. Para garantir a estabilidade e resiliência do sistema (Docker + Grafana) contra as quedas de energia da usina, solicitamos as seguintes configurações no Windows 10 Pro:</p>
+
+    <h2>1. Resiliência e Inicialização (Energia)</h2>
+    <ul>
+        <li><strong>Ação 1:</strong> Desativar a "Inicialização Rápida" do Windows.
+            <ul>
+                <li><em>Onde:</em> Painel de Controle > Opções de Energia > "Escolher o que os botões liga/desliga fazem" > "Alterar configurações não disponíveis no momento".</li>
+                <li><em>Motivo:</em> A Inicialização Rápida coloca o núcleo do Windows em hibernação. Isso causa conflitos com o WSL2 e o Docker, impedindo que os containers subam corretamente após um desligamento abrupto.</li>
+            </ul>
+        </li>
+        <li><strong>Ação 2:</strong> Criar duas Tarefas Agendadas no Windows (Task Scheduler).
+            <ul>
+                <li><em>Tarefa 1:</em> Na inicialização (atraso de 1 min) -> Executar <code>"C:\Program Files\Docker\Docker\Docker Desktop.exe" --headless</code>.</li>
+                <li><em>Tarefa 2:</em> Na inicialização (atraso de 3 min) -> Executar um script <code>.bat</code> com o comando <code>cd /d "C:\Monitoramento" && docker compose up -d</code>.</li>
+                <li><em>Motivo:</em> Fazer o sistema se auto-reestabelecer sem precisar de login manual do usuário.</li>
+            </ul>
+        </li>
+    </ul>
+
+    <h2>2. Segurança (Windows Defender / Antivírus)</h2>
+    <ul>
+        <li><strong>Ação:</strong> Adicionar as seguintes pastas nas <strong>Exclusões (Exclusions)</strong> do Windows Defender (ou antivírus corporativo):
+            <ul>
+                <li><code>C:\Program Files\Docker</code></li>
+                <li><code>C:\ProgramData\Docker</code></li>
+                <li><code>C:\ProgramData\DockerDesktop</code></li>
+                <li><code>C:\Monitoramento</code> <em>(Pasta onde os volumes do banco de dados ficarão salvos)</em></li>
+            </ul>
+        </li>
+        <li><em>Motivo:</em> Evitar que o antivírus bloqueie a leitura/escrita do banco de dados em tempo real, o que causaria lentidão severa e corrupção de dados.</li>
+    </ul>
+
+    <h2>3. Firewall do Windows (Regras de Entrada)</h2>
+    <p>Para que os computadores da Rede Administrativa consigam acessar a aplicação, as seguintes portas TCP precisam estar liberadas no Firewall do Windows do computador <code>AL-FABRICA</code>. Sugerimos executar os comandos abaixo no <strong>PowerShell (como Administrador)</strong>:</p>
+    
+    <div class="code-block">New-NetFirewallRule -DisplayName "Monitoramento - Grafana" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Any
+New-NetFirewallRule -DisplayName "Monitoramento - Caddy HTTPS" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow -Profile Any
+New-NetFirewallRule -DisplayName "Monitoramento - Caddy HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Any
+New-NetFirewallRule -DisplayName "Monitoramento - Node-RED" -Direction Inbound -Protocol TCP -LocalPort 1880 -Action Allow -Profile Any
+New-NetFirewallRule -DisplayName "Monitoramento - Explorer" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any</div>
+
+    <h2>4. Requisitos de Sistema (WSL2 e Docker)</h2>
+    <ul>
+        <li><strong>Ação 1:</strong> Instalar o pacote de atualização do Kernel do Linux para WSL2 (fornecerei o arquivo <code>.msi</code> offline).</li>
+        <li><strong>Ação 2:</strong> Instalar o Docker Desktop (fornecerei o instalador offline).</li>
+        <li><strong>Ação 3:</strong> No Docker Desktop, acessar <em>Settings > General</em> e marcar a opção <strong>"Start Docker Desktop when you sign in to your computer"</strong>.</li>
+        <li><strong>Ação 4:</strong> Em <em>Settings > Resources > WSL Integration</em>, habilitar a integração com a distro padrão.</li>
+    </ul>
+
+    <div class="note-box">
+        <strong>Nota sobre Roteamento WSL2 (Plano de Contingência):</strong><br>
+        O Docker Desktop gerencia automaticamente o encaminhamento de portas (port forwarding) do WSL2 para o Windows. Caso, após a instalação, o acesso externo à porta 3000 não funcione, será necessário aplicar uma regra manual de <code>portproxy</code> no Windows. Esta configuração não é necessária por padrão, mas pode ser solicitada como suporte adicional durante os testes de homologação.
+    </div>
+
+    <p>Eu fornecerei todo o pacote de instalação offline (instaladores e imagens Docker) e estarei à disposição para executar essas configurações junto à equipe, se preferirem.</p>
+
+</body>
+</html>
+

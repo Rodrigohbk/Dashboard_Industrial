@@ -2,8 +2,8 @@
 #  docker-compose.yml — Monitoramento da Usina VHP
 # ============================================================
 #  AUTOR:      Rodrigo Honda
-#  DATA:       30/09/2026
-#  VERSÃO:     1.0
+#  DATA:       01/12/2026
+#  VERSÃO:     2.0 (Estabilização e Segurança)
 #
 #  O QUE É ESTE ARQUIVO:
 #    É a "receita" que o Docker usa para montar a aplicação.
@@ -15,26 +15,23 @@
 #    Desligar: docker compose down
 #    Status:   docker compose ps
 #    Logs:     docker compose logs <nome-do-servico>
-#
-#  ORDEM DE INICIALIZAÇÃO:
-#    O InfluxDB sobe primeiro. O Node-RED, Grafana e Explorer
-#    só sobem quando o InfluxDB estiver "saudável" (healthcheck).
-#    Isso evita erros de "connection refused" após uma queda.
-#
-#  DOCUMENTAÇÃO COMPLETA:
-#    Ver docs/ARQUITETURA.md e docs/MANUTENCAO.md
 # ============================================================
 
 name: usina-monitor
 
+volumes:
+  caddy_data:
+  caddy_config:
+
 
 # ------------------------------------------------------------
-#  REDE INTERNA
+#  REDE INTERNA (ISOLAMENTO E SEGURANÇA)
 # ------------------------------------------------------------
 #  Cria uma rede virtual isolada onde os 4 contêineres se
 #  enxergam pelo nome do serviço (ex: "influxdb3-core"), sem
 #  depender de IP. Nenhum outro programa do Windows tem acesso
-#  a essa rede — é uma rede privada do Docker.
+#  a essa rede — é uma rede privada do Docker. Isso atende ao
+#  princípio de segurança IT/OT (separação de redes).
 # ------------------------------------------------------------
 networks:
   monitoring-net:
@@ -60,7 +57,6 @@ services:
   #    Isso é uma prática de segurança (não roda como root).
   #    Se as pastas do bind mount no Windows não pertencerem a
   #    esse UID, o InfluxDB falha com "Permission denied".
-  #    Correção documentada em docs/POPs/POP-002-recuperar-wal.md
   # ─────────────────────────────────────────────
   influxdb3-core:
     image: influxdb:3.11-core
@@ -72,8 +68,8 @@ services:
     volumes:
       # Bind mount: pasta do Windows ligada a pasta do contêiner.
       # Vantagem: os dados sobrevivem mesmo se o contêiner for apagado.
-      - ./influxdb3-data:/var/lib/influxdb3/data
-      - ./influxdb3-plugins:/var/lib/influxdb3/plugins
+      - ./data/influxdb3:/var/lib/influxdb3/data
+      - ./data/influxdb3-plugins:/var/lib/influxdb3/plugins
     networks:
       - monitoring-net
     command:
@@ -87,10 +83,8 @@ services:
       # padrão em versões futuras). Sem isso, aparecia um aviso
       # nos logs, e em upgrades futuros o valor poderia mudar.
       - --async-trigger-concurrency-limit=8
-
     environment:
       - TZ=America/Sao_Paulo       # Fuso horário dos logs e do processo
-
     healthcheck:
       # Testa se a porta 8181 está respondendo. Quando este teste
       # passa, o Docker marca o serviço como "healthy" e libera
@@ -106,6 +100,15 @@ services:
       # de energia, sem marcar o serviço como "unhealthy" por engano.
       start_period: 120s
     restart: unless-stopped        # sobe automático, exceto se desligado manualmente
+    logging:
+      # ROTAÇÃO DE LOGS (PREVENÇÃO DE DISCO CHEIO):
+      # O Docker salva os logs em arquivos .json. Se não limitarmos,
+      # o arquivo pode crescer para Gigabytes em meses de operação.
+      # Aqui limitamos a 10MB por arquivo, mantendo no máximo 3 arquivos.
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   # ─────────────────────────────────────────────
@@ -136,9 +139,9 @@ services:
     hostname: nodered
     user: "1000:1000"
     ports:
-      - "0.0.0.0:1880:1880"                # interface web do Node-RED
+      - "1880:1880"                # interface web do Node-RED
     volumes:
-      - ./nodered-data:/data       # fluxos, credenciais, settings.js
+      - ./data/nodered:/data       # fluxos, credenciais, settings.js
     networks:
       - monitoring-net
     environment:
@@ -147,7 +150,11 @@ services:
       # ATENÇÃO: este valor deve ser IGUAL ao credentialSecret
       # definido em nodered-data/settings.js. Se diferirem, o
       # Node-RED não descriptografa as credenciais salvas.
-      - NODE_RED_CREDENTIAL_SECRET="LV^TKllnfqVnKdD8w&0daL4krDwoMXvv0aNff2Y!7^1WjcBNW))l)i6s)M@9u@)("
+      # Nota de Manutenção: Movido para o arquivo .env por questões de segurança.
+      - NODE_RED_CREDENTIAL_SECRET=${NODE_RED_CREDENTIAL_SECRET}
+      # ── BOT TELEGRAM ──
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - AUTORIZADOS_PATH=/data/config/autorizados.yaml
     healthcheck:
       # Testa se a porta 1880 está respondendo.
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/1880'"]
@@ -159,6 +166,11 @@ services:
       influxdb3-core:
         condition: service_healthy # só sobe depois que o InfluxDB estiver OK
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   # ─────────────────────────────────────────────
@@ -170,7 +182,7 @@ services:
   #    de qualquer navegador da rede.
   #
   #  ACESSO:
-  #    http://localhost:3000 — admin / usina@2025
+  #    http://localhost:3000 — admin / [senha no .env]
   #
   #  ⚠️  SOBRE A CONEXÃO COM O INFLUXDB:
   #    A fonte de dados do Grafana usa a opção "Insecure Connection"
@@ -178,27 +190,32 @@ services:
   #    conversam em uma rede Docker isolada. Se um dia a arquitetura
   #    mudar (ex: InfluxDB em outro servidor), REAVALIAR.
   #
-  #  ⚠️  SOBRE A SENHA:
-  #    GF_SECURITY_ADMIN_PASSWORD só é aplicada na PRIMEIRA subida.
-  #    Depois, a senha fica gravada em grafana-data/. Para trocar
-  #    a senha, ver docs/MANUTENCAO.md, seção Segurança.
+  #⚠️  ALTERAÇÃO DE ARQUITETURA (Fase 4):
+  #    A porta 3000 não é mais exposta diretamente para o Windows.
+  #    Agora, o acesso é feito exclusivamente através do Caddy
+  #    (Proxy Reverso) para garantir o HTTPS. O Grafana só é 
+  #    acessível dentro da rede do Docker.
   # ─────────────────────────────────────────────
+
   grafana:
     image: grafana/grafana:12.3.10
     container_name: grafana
     hostname: grafana
     ports:
-      - "0.0.0.0:3000:3000"                # interface web do Grafana
+      - "0.0.0.0:3000:3000"      # REABILITADO: Acesso direto para testes e celular
     volumes:
-      - ./grafana-data:/var/lib/grafana   # dashboards, plugins, banco interno
+      - ./data/grafana:/var/lib/grafana   # dashboards, plugins, banco interno
     networks:
       - monitoring-net
     environment:
       - TZ=America/Sao_Paulo
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=usina@2025
+      # Nota de Manutenção: Movido para o arquivo .env por questões de segurança.
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
       - GF_USERS_ALLOW_SIGN_UP=false      # desabilita auto-cadastro
-      - GF_SERVER_ROOT_URL=http://172.16.13.163:3000
+      # Remova a URL fixa e deixe o Grafana detectar automaticamente
+      - GF_SERVER_ROOT_URL=http://192.168.6.253:3000
+      # - GF_SERVER_DOMAIN=historico.alianca
     healthcheck:
       # O Grafana expõe /api/health que retorna 200 OK quando pronto.
       # A imagem oficial tem wget do BusyBox, então usamos ele.
@@ -211,6 +228,11 @@ services:
       influxdb3-core:
         condition: service_healthy
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   # ─────────────────────────────────────────────
@@ -237,14 +259,20 @@ services:
       - "8080:8080"                # interface web (HTTP)
       - "8443:8443"                # interface web (HTTPS, reservado para futuro)
     volumes:
-      - ./explorer-db:/db          # persistência do SQLite interno
+      - ./data/explorer:/db          # persistência do SQLite interno
     networks:
       - monitoring-net
     environment:
       - TZ=America/Sao_Paulo
-      - SESSION_SECRET_KEY=troque-esta-chave-em-producao
+      # Nota de Manutenção: Movido para o arquivo .env por questões de segurança.
+      - SESSION_SECRET_KEY=${SESSION_SECRET_KEY}
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080'"]
+      # CORREÇÃO (IT Master): A imagem deste serviço é baseada em Alpine Linux.
+      # O Alpine NÃO POSSUI o 'bash' (apenas 'sh'), portanto o comando
+      # /dev/tcp (que é um recurso do bash) falhava silenciosamente.
+      # Usamos o 'wget' (nativo da imagem) apontando para 127.0.0.1 
+      # para evitar problemas de resolução de IPv6 do 'localhost'.
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -253,3 +281,55 @@ services:
       influxdb3-core:
         condition: service_healthy
     restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+
+  # ─────────────────────────────────────────────
+  # 5. Caddy — Proxy Reverso e HTTPS Local
+  # ─────────────────────────────────────────────
+  #  O QUE FAZ:
+  #    É o "porteiro" da aplicação. Ele recebe as requisições
+  #    na porta 443 (HTTPS), descriptografa, e repassa o tráfego
+  #    para o Grafana na porta 3000 (rede interna).
+  #
+  #  POR QUE USAR:
+  #    Para eliminar o aviso de "Site Não Seguro" no navegador.
+  #    Como não temos internet, o Caddy usa a diretiva "tls internal"
+  #    para criar uma Autoridade Certificadora (CA) local e emitir
+  #    o certificado para "historico.alianca".
+  #
+  #  SOBRE OS VOLUMES caddy_data e caddy_config:
+  #    São volumes nomeados gerenciados pelo Docker. O certificado
+  #    gerado fica salvo ali. Se não existirem, o Caddy gera um
+  #    certificado novo a cada reinício, o que faria o navegador
+  #    encher de avisos de segurança.
+  # ─────────────────────────────────────────────
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: caddy
+    hostname: caddy
+    profiles: ["futuro"]
+    # ports:
+    #  - "80:80"                    # Redireciona HTTP para HTTPS automaticamente
+    #  - "443:443"                  # Porta segura (HTTPS)
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro  # Arquivo de configuração
+      - caddy_data:/data           # Armazena os certificados gerados
+      - caddy_config:/config       # Armazena as configurações do Caddy
+    networks:
+      - monitoring-net
+    environment:
+      - TZ=America/Sao_Paulo
+    # depends_on:
+    #  grafana:
+    #    condition: service_healthy # Só sobe depois que o Grafana estiver pronto
+    restart: "no"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

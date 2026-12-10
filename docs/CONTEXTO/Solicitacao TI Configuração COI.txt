@@ -1,0 +1,88 @@
+Com base nas imagens enviadas, o computador de destino é um **Intel Core i5-6500 com 8GB de RAM e Windows 10 Pro (22H2)**, com IP fixo **192.168.6.226** (Nome: `AL-FABRICA`). 
+
+*Nota de IT Master: 8GB de RAM é o limite mínimo para rodar o Docker Desktop com 5 containers no Windows. O sistema vai funcionar, mas o Windows e o WSL2 precisarão estar bem otimizados e sem excesso de programas em segundo plano.*
+
+Abaixo está a solicitação formal para o TI, no mesmo padrão da anterior, dividida entre as configurações do Windows, WSL2, Firewall e as regras de rede (Sophos). Você pode encaminhar este documento diretamente para eles.
+
+---
+
+**Assunto:** Requisitos de Configuração de Sistema e Rede para o Servidor de Monitoramento (AL-FABRICA)
+
+**Para:** Equipe de TI / [Nome do Responsável]
+**De:** Rodrigo Honda
+**Data:** [Data Atual]
+
+Prezados, bom dia.
+
+Em complemento à solicitação de DNS e regras no Sophos, encaminho a lista de configurações locais necessárias no computador de destino (identificado na rede como **AL-FABRICA**, IP **192.168.6.226**). 
+
+Como este computador não possui acesso à internet e operará de forma isolada na Rede Industrial, a aplicação será instalada via pacote offline. Para garantir que o sistema de monitoramento (Docker + Grafana) funcione com estabilidade, resiliência a quedas de energia e segurança, solicitamos as seguintes configurações no Windows:
+
+### 1. Preparação do Sistema e Resiliência (Windows)
+
+**A) Desativar a "Inicialização Rápida" do Windows**
+*   **Onde:** Painel de Controle > Opções de Energia > "Escolher o que os botões liga/desliga fazem" > "Alterar configurações não disponíveis no momento".
+*   **Ação:** Desmarcar a caixa "Ativar inicialização rápida".
+*   **Motivo:** A Inicialização Rápida coloca o núcleo do Windows em hibernação. Isso causa conflitos diretos com o WSL2 e o Docker, impedindo que os containers de banco de dados subam corretamente após um desligamento abrupto (falta de energia).
+
+**B) Configurar a Inicialização Automática do Docker (Task Scheduler)**
+*   **Ação:** Criar uma Tarefa Agendada no Windows (Task Scheduler) para rodar o Docker em modo "headless" (segundo plano).
+*   **Gatilho:** "Na inicialização" (At startup) com atraso de 1 minuto.
+*   **Programa/Script:** `C:\Program Files\Docker\Docker\Docker Desktop.exe` com o argumento `--headless`.
+*   **Motivo:** Garantir que o Docker suba sozinho quando a energia voltar, sem depender de login de usuário.
+
+**C) Criar Script de Subida da Aplicação (Plano B)**
+*   **Ação:** Criar uma segunda Tarefa Agendada (atraso de 3 minutos) executando um arquivo `.bat` com o comando: `cd /d "C:\Usina_Monitoramento" && docker compose up -d`.
+*   **Motivo:** Garantir que, se o Docker demorar a iniciar, a aplicação suba de qualquer forma.
+
+### 2. Configurações de Segurança (Windows Defender / Antivírus)
+
+*   **Ação:** Adicionar as seguintes pastas nas **Exclusões (Exclusions)** do Windows Defender (ou do antivírus corporativo, se houver):
+    *   `C:\Program Files\Docker`
+    *   `C:\ProgramData\Docker`
+    *   `C:\ProgramData\DockerDesktop`
+    *   `C:\Usina_Monitoramento` *(Pasta onde os arquivos da aplicação e os dados do banco ficarão salvos)*
+*   **Motivo:** O antivírus pode bloquear a leitura/escrita dos arquivos de banco de dados (volumes do Docker) em tempo real, causando lentidão severa e corrupção de dados.
+
+### 3. Configurações de Firewall do Windows (Regras de Entrada)
+
+Para que os computadores da Rede Administrativa consigam acessar a aplicação, as seguintes portas TCP precisam estar liberadas no Firewall do Windows do computador `AL-FABRICA`. 
+
+Via **PowerShell (como Administrador)**:
+```powershell
+# Grafana (Acesso Principal)
+New-NetFirewallRule -DisplayName "Monitoramento - Grafana" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Any
+
+# Caddy (Para HTTPS futuro)
+New-NetFirewallRule -DisplayName "Monitoramento - Caddy HTTPS" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow -Profile Any
+New-NetFirewallRule -DisplayName "Monitoramento - Caddy HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Any
+
+# Node-RED (Manutenção da Coleta)
+New-NetFirewallRule -DisplayName "Monitoramento - Node-RED" -Direction Inbound -Protocol TCP -LocalPort 1880 -Action Allow -Profile Any
+
+# InfluxDB Explorer (Manutenção do Banco)
+New-NetFirewallRule -DisplayName "Monitoramento - Explorer" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any
+```
+*Nota:* A aplicação inteira roda na porta 3000 (Grafana), mas liberar as portas de manutenção (1880 e 8080) facilitará o suporte da equipe de automação no futuro.
+
+### 4. WSL2 e Docker Desktop (Requisitos de Instalação Offline)
+
+*   **Ação 1:** Instalar o pacote de atualização do Kernel do Linux para WSL2 (fornecido no pen drive, arquivo `.msi` da Microsoft).
+*   **Ação 2:** Instalar o Docker Desktop.
+*   **Ação 3:** No Docker Desktop, acessar **Settings > General** e marcar a opção **"Start Docker Desktop when you sign in to your computer"**.
+*   **Ação 4:** Ainda nas configurações, acessar **Resources > WSL Integration** e habilitar a integração com a distro padrão.
+
+### 5. Conectividade com o Sophos (Rede)
+
+*   **Ação:** No firewall Sophos, criar a regra de NAT/Roteamento permitindo que a sub-rede da Rede Administrativa acesse o IP `192.168.6.226` nas portas `3000`, `80` e `443` (conforme e-mail anterior).
+*   **Ação:** Criar o registro DNS `historico.alianca` apontando para `192.168.6.226`.
+
+---
+
+Fico à disposição para entregar o pacote offline (instaladores e arquivos da aplicação) e acompanhar a execução dessas configurações, caso julguem necessário.
+
+Atenciosamente,
+
+**Rodrigo Honda**
+Analista de Automação / Desenvolvedor do Projeto
+Usina VHP

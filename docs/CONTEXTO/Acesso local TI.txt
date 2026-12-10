@@ -1,0 +1,50 @@
+Aqui está o documento ajustado. Removi todas as menções ao Caddy, Proxy Reverso e GPO (Certificados), focando puramente no acesso direto ao Grafana via HTTP, e adicionei a solicitação da porta 3000 com a nota explicativa.
+
+---
+
+**Assunto:** Solicitação de Configuração de DNS Local e Regras de Firewall para o Sistema de Monitoramento (Usina VHP)
+
+**Para:** Equipe de TI / [Nome do Responsável]
+**De:** Rodrigo Honda
+**Data:** [Data Atual]
+
+Prezados, bom dia.
+
+Escrevo para apresentar o novo sistema de monitoramento de dados que estamos finalizando para a Usina VHP e, com base na arquitetura aprovada, solicitar a configuração de dois itens de infraestrutura para que o acesso à aplicação seja disponibilizado de forma profissional e segura para a gestão e operação.
+
+### 1. Sobre a Aplicação
+Trata-se de um sistema de histórico de dados industriais (Data Historian). A aplicação coleta dados diretamente do CLP Mestre (via rede industrial) e os disponibiliza em dashboards interativos (Grafana). 
+Para garantir o melhor desempenho e segurança, o servidor onde o sistema está instalado (Docker) está configurado com IP fixo **192.168.6.253 na Rede Industrial**. O acesso será realizado apenas por usuários da **Rede Administrativa**.
+
+### 2. O Motivo da Solicitação
+Atualmente, o acesso à aplicação exige a digitação de IPs e portas específicas (ex: `http://192.168.6.253:3000`), o que dificulta o uso no dia a dia pelos gestores e operadores. 
+
+Para alinhar a aplicação aos padrões corporativos e facilitar o acesso, precisamos que o nome amigável `historico.alianca` seja resolvido na rede e que o tráfego entre as redes seja liberado no firewall.
+
+### 3. O que precisamos que o TI faça
+
+Para viabilizar o acesso de forma segura, solicitamos as seguintes configurações:
+
+**A) Criação de Registro DNS no Sophos**
+*   **Ação:** Criar uma entrada DNS do tipo A na zona interna do Sophos.
+*   **Nome:** `historico.alianca`
+*   **IP de Destino:** `192.168.6.253`
+
+**B) Liberação de Regras de Firewall (Sophos)**
+Para que o nome amigável funcione, o Sophos precisa permitir que a Rede Administrativa acesse o servidor na Rede Industrial.
+*   **Ação:** Criar regra de firewall permitindo o tráfego da Rede Administrativa para o IP `192.168.6.253`.
+*   **Portas a serem liberadas:**
+    *   **Porta 3000 (TCP - HTTP):** Para o acesso imediato e testes do MVP (o navegador acessará `http://historico.alianca:3000`).
+    *   **Porta 443 (TCP - HTTPS):** Reservada para uma futura atualização de segurança da aplicação.
+
+*Nota:* A abertura dessas portas é restrita exclusivamente à comunicação interna entre as redes da usina (Administrativa e Industrial), sem qualquer exposição ou abertura de portas para a internet.
+
+Essa abordagem garante que a usina tenha o controle total sobre o tráfego e que a experiência do usuário final seja simples e direta.
+
+Fico à disposição para agendar uma reunião rápida, caso precisem de mais detalhes técnicos sobre a arquitetura da aplicação.
+
+Atenciosamente,
+
+**Rodrigo Honda**
+Analista de Automação / Desenvolvedor do Projeto
+Usina VHP

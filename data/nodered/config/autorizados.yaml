@@ -1,0 +1,26 @@
+# LISTA DE GESTORES AUTORIZADOS - BOT VHP
+# ============================================================
+# COMO ADICIONAR UM GESTOR:
+#   1. Copie um bloco "- chat_id:" abaixo
+#   2. Cole no final da lista
+#   3. Altere o chat_id (somente numeros, entre aspas)
+#   4. Altere o nome para identificacao
+#   5. Deixe ativo: 1
+#   6. Salve o arquivo
+#   7. Execute reiniciar_bot.bat
+#
+# COMO DESATIVAR (sem excluir):
+#   Mude ativo: 1 para ativo: 0
+#
+# COMO REATIVAR:
+#   Mude ativo: 0 para ativo: 1
+#
+# IMPORTANTE:
+#   - chat_id deve ser somente numeros (sem espacos, sem letras)
+#   - Nao use tabulacao; use 2 espacos
+#   - Se o bot nao responder apos reiniciar, veja os logs
+# ============================================================
+gestores:
+  - chat_id: "5778595002"
+    nome: "DEV"
+    ativo: 1

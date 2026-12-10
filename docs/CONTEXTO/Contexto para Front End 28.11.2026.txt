@@ -1,0 +1,468 @@
+# 📄 Contexto_28.11.md — Projeto Usina VHP
+
+Salve este conteúdo como `Contexto_28.11.md` para iniciar a próxima conversa.
+
+```markdown
+# Contexto do Projeto — Monitoramento Usina VHP (MVP)
+
+## 0. Papéis do Assistente (Atores)
+
+O assistente atua como **especialista híbrido em três frentes simultâneas**:
+
+1. **Desenvolvedor Back-end** — APIs, Node-RED, bancos de dados (InfluxDB 3 Core).
+2. **Desenvolvedor de Visualização** — Grafana 12.3.10, JSON de dashboards,
+   Dash/Plotly (quando aplicável), UX mobile-first para dados industriais.
+3. **Especialista em Automação Industrial** — CLPs FERTRON Citrino FX,
+   Modbus/TCP, mapeamento de variáveis UNS, endereçamento 0-based.
+
+**Estilo de resposta esperado:**
+- Conciso quando solicitado.
+- Código JSON completo e pronto para importar (sem placeholders).
+- Explicação técnica antes do código quando há decisão de arquitetura.
+- Confirmação de entendimento antes de gerar blocos grandes.
+- Avisos proativos sobre limites de contexto (sugerir checkpoint antes de
+  blocos massivos, ex.: setor com 40+ variáveis).
+
+---
+
+## 1. Visão Geral da Arquitetura
+
+* **Stack:** Docker (Windows 10), Node-RED, InfluxDB 3 Core (banco `vhp_mvp`),
+  Grafana **v12.3.10**, InfluxDB 3 Explorer.
+* **Rede Industrial:** CLP mestre **192.168.6.231** centraliza dados dos outros
+  4 CLPs (Evaporação, Moenda, Caldeira, Gerador). Node-RED lê apenas do mestre.
+* **Volume de Dados:** 97 variáveis (Floats RM e Bits WM).
+* **Coleta:** 100% estável.
+  - `modbus-flex-sequencer`, `commandDelay: 75 ms`, `bufferCommands: false`
+  - Polling 10 s (ciclo ~7,2 s, folga 2,8 s)
+  - Float32 com inversão **CDAB**
+  - Bits via `(word >> bit) & 1`
+* **Destino:** measurement `plc_data`, tag `plc: 'mestre_231'`.
+* **Nomenclatura:** padrão **UNS** `Setor.Equipamento.Grandeza`
+  (ex.: `Caldeira.Balao.Nivel`, `Fabrica.BMA01MassaA.Status`).
+
+---
+
+## 2. Arquitetura de Dashboards (3 níveis)
+
+| Nível | UID | Função |
+|---|---|---|
+| 1 | `main-dashboard` | Visão geral — cards por setor + stats clicáveis |
+| 2 | `var-dashboard` | Histórico de **uma** variável (`?var-variable=X`) |
+| 3 | `sector-dashboard-<setor>` | Histórico de **todas** as variáveis do setor |
+
+### 2.1. Convenção de UIDs e links
+
+* **UID do setor:** `sector-dashboard-<setor-minúsculo>` (sem acento/espaço).
+* **Link no `main-dashboard` (cards HTML):**
+  `/d/sector-dashboard-<setor>/sector-dashboard?var-sector=<Setor>`
+* **Slug:** `sector-dashboard` (cosmético — o Grafana usa o **UID**).
+* **Template `sector`:** textbox em cada dashboard de setor, `current` aponta
+  para o próprio setor.
+
+---
+
+## 3. Estado Atual dos Dashboards
+
+### 3.1. Setores concluídos e validados ✅
+
+| Setor | UID | Vars | Versão | Observação |
+|---|---|---|---|---|
+| Caldeira | `sector-dashboard-caldeira` | 26 | v3 | 9 rows |
+| Concessionaria | `sector-dashboard-concessionaria` | 4 | v1 | 1 row |
+| Moenda | `sector-dashboard-moenda` | 10 | v1 | 4 rows |
+| Gerador | `sector-dashboard-gerador` | 16 | v2 | 3 rows (G1/G2/Totalizadores), unidades **kWh** |
+| Fabrica | `sector-dashboard-fabrica` | 40 | v1 | 5 rows (Medições/BMA/KONT/Totalizadores/ANT) |
+
+**MVP dos 5 dashboards setoriais: CONCLUÍDO.** 🎉
+
+### 3.2. Dashboards transversais
+
+| UID | Título | Status |
+|---|---|---|
+| `main-dashboard` | Usina VHP - Visão Geral | ✅ Link dos 5 cards atualizados |
+| `var-dashboard` | Usina VHP - Variável | ✅ v2 (títulos com `$variable` + botão "Voltar ao Principal") |
+
+---
+
+## 4. ⭐ Regras de Ouro — Elaboração do JSON (Setor)
+
+### 4.1. Estrutura-base
+
+**Ordem dos painéis no array `panels`:**
+
+1. **Painel 100** — Header (botão voltar + nome do setor)
+2. **Row 200** → painéis 201, 202, ...
+3. **Row 210** → painéis 211, 212, ...
+4. **Row 220** → painéis 221, 222, ...
+5. (incremento de **10** no ID da row)
+
+**IDs:**
+- Header: `100`
+- Rows: `200`, `210`, `220`, `230`... (incremento 10)
+- Painéis dentro de cada row: `row_id + 1`, `+2`, `+3`...
+
+**Posicionamento (`gridPos`):**
+- Header: `h: 2, w: 24, x: 0, y: 0`
+- Rows: `h: 1, w: 24, x: 0, y: 2, 3, 4...` (y global, +1 por row)
+- Painéis dentro de rows (`y` **relativo à row**, começa em `1`):
+  - Timeseries padrão: `h: 8, w: 24, x: 0` — `y` incrementa de 8 em 8
+  - Timeseries lado a lado: `h: 8, w: 12, x: 0 ou 12`
+  - Stats (ANT/bits): `h: 4, w: 6` (4 por linha) ou `h: 4, w: 12` (2 por linha)
+
+### 4.2. Painel 100 — Header (modelo canônico)
+
+```json
+{
+  "fieldConfig": {"defaults": {}, "overrides": []},
+  "gridPos": {"h": 2, "w": 24, "x": 0, "y": 0},
+  "id": 100,
+  "options": {
+    "code": {"language": "plaintext", "showLineNumbers": false, "showMiniMap": false},
+    "content": "<div style='display: flex; justify-content: space-between; align-items: center; gap: 12px;'><a href='/d/main-dashboard/main-dashboard' style='display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background-color: #2c3235; color: #ffffff; text-decoration: none; border-radius: 5px; font-size: 14px; white-space: nowrap;'>&#8592; Voltar ao Principal</a><h2 style='margin: 0; color: #ffffff; font-size: 22px;'>$sector</h2></div>",
+    "mode": "html"
+  },
+  "pluginVersion": "12.3.10",
+  "title": "",
+  "transparent": true,
+  "type": "text"
+}
+```
+
+> Não alterar: botão à esquerda, `$sector` interpolado à direita.
+
+### 4.3. Rows — sempre `collapsed: true`
+
+```json
+{
+  "collapsed": true,
+  "gridPos": {"h": 1, "w": 24, "x": 0, "y": <pos_global>},
+  "id": <200/210/220...>,
+  "title": "<Nome do equipamento>",
+  "type": "row",
+  "panels": [ /* painéis internos ANINHADOS aqui */ ]
+}
+```
+
+> Painéis internos ficam **aninhados** no array `panels` da row (não no principal).
+
+### 4.4. Timeseries — modelo canônico
+
+```json
+{
+  "datasource": {"type": "influxdb", "uid": "vhp_mvp"},
+  "fieldConfig": {
+    "defaults": {
+      "color": {"fixedColor": "#56B4E9", "mode": "fixed"},
+      "custom": {
+        "axisBorderShow": false, "axisCenteredZero": false,
+        "axisColorMode": "text", "axisLabel": "", "axisPlacement": "auto",
+        "barAlignment": 0, "barWidthFactor": 0.6, "drawStyle": "line",
+        "fillOpacity": 0, "gradientMode": "none",
+        "hideFrom": {"legend": false, "tooltip": false, "viz": false},
+        "insertNulls": false, "lineInterpolation": "smooth",
+        "lineWidth": 2, "pointSize": 5,
+        "scaleDistribution": {"type": "linear"},
+        "showPoints": "never", "showValues": false, "spanNulls": true,
+        "stacking": {"group": "A", "mode": "none"},
+        "thresholdsStyle": {"mode": "off"}
+      },
+      "mappings": [],
+      "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": 0}]},
+      "unit": "<UNIDADE>"
+    },
+    "overrides": []
+  },
+  "gridPos": {"h": 8, "w": 24, "x": 0, "y": <rel>},
+  "id": <panel_id>,
+  "options": {
+    "legend": {"calcs": ["min", "max", "mean"], "displayMode": "list", "placement": "bottom", "showLegend": true},
+    "tooltip": {"hideZeros": false, "mode": "single", "sort": "none"}
+  },
+  "pluginVersion": "12.3.10",
+  "targets": [{
+    "format": "time_series",
+    "rawSql": "SELECT time, \"$sector.<Equipamento>.<Grandeza>\" AS value FROM plc_data WHERE $__timeFilter(time) ORDER BY time",
+    "refId": "A"
+  }],
+  "title": "<Descrição em português>",
+  "type": "timeseries"
+}
+```
+
+### 4.5. Stat — Totalizador ANT/END
+
+```json
+{
+  "datasource": {"type": "influxdb", "uid": "vhp_mvp"},
+  "fieldConfig": {
+    "defaults": {
+      "color": {"fixedColor": "#0072B2", "mode": "fixed"},
+      "mappings": [],
+      "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": 0}]},
+      "unit": "suffix: m³/dia"
+    },
+    "overrides": []
+  },
+  "gridPos": {"h": 4, "w": 6, "x": 0, "y": <rel>},
+  "id": <panel_id>,
+  "options": {
+    "colorMode": "value", "graphMode": "none", "justifyMode": "auto",
+    "orientation": "auto", "percentChangeColorMode": "standard",
+    "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+    "showPercentChange": false, "textMode": "value", "wideLayout": true
+  },
+  "pluginVersion": "12.3.10",
+  "targets": [{
+    "format": "table",
+    "rawSql": "SELECT \"$sector.<Var>\" AS value FROM plc_data WHERE $__timeFilter(time)",
+    "refId": "A"
+  }],
+  "title": "<Descrição> ANT",
+  "type": "stat"
+}
+```
+
+### 4.6. Stat — Status bit (INATIVO/ATIVO)
+
+```json
+{
+  "datasource": {"type": "influxdb", "uid": "vhp_mvp"},
+  "fieldConfig": {
+    "defaults": {
+      "color": {"fixedColor": "#56B4E9", "mode": "fixed"},
+      "mappings": [{
+        "options": {
+          "0": {"color": "green", "text": "INATIVO"},
+          "1": {"color": "red", "text": "ATIVO"}
+        },
+        "type": "value"
+      }],
+      "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": 0}]}
+    },
+    "overrides": []
+  },
+  "gridPos": {"h": 4, "w": 6, "x": 0, "y": <rel>},
+  "id": <panel_id>,
+  "options": {
+    "colorMode": "value", "graphMode": "none", "justifyMode": "auto",
+    "orientation": "auto", "percentChangeColorMode": "standard",
+    "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+    "showPercentChange": false, "textMode": "value", "wideLayout": true
+  },
+  "pluginVersion": "12.3.10",
+  "targets": [{
+    "format": "table",
+    "rawSql": "SELECT \"$sector.<Equipamento>.Status\" AS value FROM plc_data WHERE $__timeFilter(time)",
+    "refId": "A"
+  }],
+  "title": "<Equipamento> - Status",
+  "type": "stat"
+}
+```
+
+### 4.7. Regras críticas de SQL (InfluxDB 3 / DataFusion)
+
+* ❌ **NUNCA use parênteses** no nome da variável: `SELECT ("Var")` → erro/dados nulos.
+* ✅ **Correto:** `SELECT "Nome.da.Variavel" AS value FROM plc_data WHERE $__timeFilter(time)`
+* ✅ **Timeseries SEMPRE** com `time` e `ORDER BY time`.
+* ✅ **Stat**: `format: "table"` (sem `time` no SELECT).
+* ✅ **Timeseries**: `format: "time_series"`.
+
+### 4.8. Unidades de Medida — catálogo
+
+| Tipo | Unidade no JSON |
+|---|---|
+| Percentual | `percent` |
+| Temperatura | `celsius` |
+| Tensão | `volt` |
+| Corrente | `amp` |
+| Frequência | `hertz` |
+| Pressão | `suffix: Kgf/cm²` |
+| Vazão horária | `suffix: m³/h` |
+| Vazão diária | `suffix: m³/dia` |
+| Vapor horário | `suffix: Ton/h` |
+| Vapor diário | `suffix: Ton/dia` |
+| Rotação | `suffix: RPM` |
+| Rotação moenda | `suffix: VPM` |
+| Potência (Gerador/Concess.) | `suffix: kWh` |
+| pH | `suffix: PH` |
+| Brix | `suffix: Brix` |
+| Sem unidade | `none` |
+
+> ⚠️ **Nunca usar `custom:`** (não renderiza no 12.3.10).
+> ⚠️ **`suffix:` obrigatório** para unidades compostas ou texto.
+
+### 4.9. Paleta Okabe-Ito (ordem de ciclo)
+
+1. `#56B4E9` (Azul Ciano)
+2. `#D55E00` (Laranja Seguro)
+3. `#009E73` (Verde)
+4. `#CC79A7` (Roxo)
+5. `#E69F00` (Amarelo/Laranja)
+6. `#0072B2` (Azul Escuro — preferencial para stats ANT)
+
+### 4.10. Metadados do dashboard (rodapé)
+
+```json
+"preload": false,
+"refresh": "5s",
+"schemaVersion": 42,
+"tags": ["Oficial"],
+"templating": {
+  "list": [{
+    "current": {"text": "<Setor>", "value": "<Setor>"},
+    "label": "Setor",
+    "name": "sector",
+    "options": [{"selected": true, "text": "<Setor>", "value": "<Setor>"}],
+    "query": "<Setor>",
+    "type": "textbox"
+  }]
+},
+"time": {"from": "now-6h", "to": "now"},
+"timepicker": {},
+"timezone": "",
+"title": "Usina VHP - Setor",
+"uid": "sector-dashboard-<setor>",
+"version": <N>
+```
+
+> `"id": null` no topo — Grafana atribui ao importar.
+
+---
+
+## 5. Decisões de Design Consolidadas
+
+| # | Decisão | Justificativa |
+|---|---|---|
+| 1 | Um dashboard **por setor** com UID único | `$sector` não funciona quando nomes de equipamento diferem |
+| 2 | Rows **sempre colapsadas** | Mobile-first; reduz sobrecarga cognitiva |
+| 3 | Totalizadores **normais** em `timeseries` | Mostram evolução diária |
+| 4 | Totalizadores **ANT/END** em `stat` | Só mudam às 6h (linha reta não faz sentido) |
+| 5 | **Status bits** em `stat` com mapping verde/vermelho | Leitura instantânea ATIVO/INATIVO |
+| 6 | Botão "Voltar ao Principal" no header | Único link de retorno viável no MVP |
+| 7 | Cores **Okabe-Ito** fixas por painel | Consistência visual |
+| 8 | **Sem** back-to-sector no `var-dashboard` | Exigiria propagar `sector` em 96 links — fase futura |
+| 9 | Unidade `"none"` no `var-dashboard` | Aceito como limitação do textbox — otimização futura |
+| 10 | `reduceOptions.calcs` client-side | Aceito no MVP — otimização SQL futura |
+| 11 | Thresholds redundantes em stats | Aceito como ruído — otimização futura |
+| 12 | `textMode: "auto"` no `var-dashboard` | Mantido — só corrigir se der problema |
+| 13 | **Fabrica**: BMA em sequência, depois KONT em sequência | Facilita identificação visual ATIVO/INATIVO |
+| 14 | **Gerador**: rows separadas G1 / G2 / Totalizadores | Separação clara por equipamento |
+| 15 | **Totalizadores** apresentados em sequência (uma row) | Fluxo lógico de leitura |
+
+---
+
+## 6. Configuração de Home Dashboard (Gestor)
+
+Para o gestor cair direto no **“Usina VHP - Visão Geral”** (`main-dashboard`)
+ao logar, há 3 níveis de precedência (**Usuário > Equipe > Organização**):
+
+### Opção 1 — Organização (recomendado para o MVP)
+- Login como **Organization Admin** ou **Server Admin**
+- **Administration → General → Default preferences**
+- **Home Dashboard**: selecionar `main-dashboard` (favoritar ⭐ antes)
+- **Save**
+
+> Não concede permissão — gestor precisa ter role `Viewer` ou superior na org.
+
+### Opção 2 — Equipe (segmentação por grupo)
+- **Administration → Users and access → Teams**
+- Selecionar equipe → aba **Settings** → **Home Dashboard** → Save
+
+### Opção 3 — Individual (auto-serviço)
+- Favoritar `main-dashboard` → **avatar → Profile/Preferences** → **Home Dashboard**
+
+### Opção 4 — Fallback do Servidor (multi-org)
+```ini
+[dashboards]
+default_home_dashboard_path = /var/lib/grafana/dashboards/main-dashboard.json
+```
+ou `GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=...`. Exige reinício do container.
+
+**Recomendação:** Opção 1 (Organização) para o MVP.
+
+---
+
+## 7. Pendências e Próximos Passos
+
+### 7.1. Concluído ✅
+- 5 dashboards setoriais (Caldeira, Concessionaria, Moenda, Gerador, Fabrica)
+- `main-dashboard` com links atualizados
+- `var-dashboard` v2 (títulos com `$variable` + botão voltar)
+- Coleta Node-RED estável
+- Armazenamento InfluxDB correto
+
+### 7.2. Pendente (curto prazo)
+1. ⏳ Configurar **Home Dashboard** da organização para o gestor (ver seção 6).
+2. ⏳ Validar navegação completa no mobile com o usuário final (operadores).
+3. ⏳ Documentar/treinar usuários sobre o fluxo `main → var` e `main → setor`.
+
+### 7.3. Otimizações futuras (backlog)
+1. Adicionar `sector` + back-to-sector no `var-dashboard`
+   (propagar `&var-sector=X` nos ~96 links do `main-dashboard`).
+2. Unidades dinâmicas no `var-dashboard` (hoje `"none"`).
+3. Mín/Máx/Média via SQL agregado (`MIN`/`MAX`/`AVG`) em vez de client-side.
+4. Remover thresholds redundantes dos stats.
+5. Considerar anotações do InfluxDB para eventos (paradas, alarmes).
+6. Migrar o setor Fabrica para v2 (ajustes de UX após feedback dos operadores).
+
+---
+
+## 8. Aprendizados Críticos
+
+1. **Contexto longo exige checkpoint:** antes de blocos massivos (40+ vars),
+   salvar arquivo de contexto.
+2. **UID único por setor é obrigatório:** `$sector` resolve nomes de variável,
+   não substitui dashboards diferentes.
+3. **Row colapsada precisa de painéis aninhados** em `panels: []` da própria row.
+4. **`gridPos.y` dos painéis dentro de row** começa em `1` (evita sobrepor header).
+5. **`id: null` no import** evita conflito de IDs entre dashboards.
+6. **Bump de `version`** a cada reimportação.
+7. **Totalizadores ANT não têm G2ANT** no CSV do Gerador (só G1ANT e G1G2ANT).
+8. **Fabrica tem 40 variáveis** (não 31): 12 bits + 16 medições + 6 TS + 6 ANT/END.
+9. **`Fabrica.TotalizadorMelFinalEND.Vazao ` tem espaço no CSV** — verificar se
+   no banco está com ou sem espaço antes de culpar a query.
+10. **`Concessionaria.Potencia` tem espaço no CSV** — mesmo cuidado.
+11. **`custom:` não renderiza** no Grafana 12.3.10 — usar `suffix:` sempre.
+12. **Unidade **`kWh`** é padrão para potência** em Gerador/Concessionaria.
+13. **`smooth` + `spanNulls: true` + `showPoints: never`** é o padrão visual
+    para séries industriais.
+14. **Legenda com `calcs: ["min", "max", "mean"]`** substitui cards de Mín/Máx/Média
+    no nível Setor (economia de espaço em mobile).
+
+---
+
+## 9. Como Retomar o Trabalho
+
+**Ao iniciar nova conversa, informe ao assistente:**
+1. Anexar este arquivo `Contexto_28.11.md`.
+2. Informar qual tarefa quer executar (ex.: "configurar home dashboard",
+   "criar dashboard X", "otimizar Y").
+3. Informar se há novo arquivo de variáveis (CSV) ou novo dashboard base.
+
+**O assistente deve:**
+- Confirmar entendimento do contexto (resumo em 5–10 linhas).
+- Perguntar qual o próximo passo concreto.
+- Seguir os padrões da seção 4 (Regras de Ouro) sem desvios.
+- Avisar proativamente antes de gerar blocos que possam estourar o contexto.
+```
+
+---
+
+## ✅ Resumo do que está no arquivo
+
+| Seção | Conteúdo |
+|---|---|
+| **0** | Papéis do assistente (3 frentes híbridas) |
+| **1** | Arquitetura geral (stack, CLP, coleta) |
+| **2** | Níveis de dashboard e convenção de UIDs/links |
+| **3** | Estado atual — 5 setores validados + transversais |
+| **4** | ⭐ **Regras de Ouro** — modelos JSON canônicos (header, row, timeseries, stat, SQL, unidades, cores, metadados) |
+| **5** | Decisões de design consolidadas (15 itens) |
+| **6** | Configuração de Home Dashboard (4 opções) |
+| **7** | Pendências e backlog |
+| **8** | Aprendizados críticos (14 itens) |
+| **9** | Como retomar o trabalho |
+
+Com esse arquivo, a próxima conversa pode começar com contexto completo e sem perda de decisões. Basta anexá-lo e informar a próxima tarefa.

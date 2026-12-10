@@ -1,0 +1,50 @@
+**Assunto:** Solicitação de Configuração de DNS Local e GPO para o novo Sistema de Monitoramento (Usina VHP)
+
+**Para:** Adilson TI
+**De:** Arisson / Automação
+**Data:** 05/12/2026
+
+Prezados, bom dia.
+
+Escrevo para apresentar o novo sistema de monitoramento de dados que estamos finalizando para a Usina Aliança e, solicitar a configuração de dois itens de infraestrutura para que o acesso à aplicação seja disponibilizado de forma profissional e segura para a gestão e operação.
+
+### 1. Sobre a Aplicação
+Trata-se de um sistema de histórico de dados industriais (Data Historian). A aplicação coleta dados diretamente do CLP Mestre (via rede industrial) e os disponibiliza em dashboards interativos (Grafana). 
+Para garantir o melhor desempenho e segurança, o servidor onde o sistema está instalado (Docker) está configurado com IP fixo **192.168.6.226 na Rede Industrial**. O acesso será realizado apenas por usuários da **Rede Administrativa**.
+
+### 2. O Motivo da Solicitação
+Atualmente, o acesso à aplicação exige a digitação de IPs e portas, além de apresentar o aviso de "Site Não Seguro" no navegador (pois utiliza um certificado autoassinado local). Para alinhar a aplicação aos padrões corporativos e facilitar o uso pelos gestores e operadores, implementamos um servidor Proxy Reverso (Caddy) que gerencia o HTTPS localmente.
+
+Para que essa experiência funcione perfeitamente, precisamos que o nome amigável `historico.alianca` seja resolvido na rede e que os navegadores confiem no certificado de segurança gerado por esse servidor.
+
+### 3. O que precisamos que o TI faça
+
+Para viabilizar o acesso de forma segura, sem abrir nenhuma porta para a internet, solicitamos as seguintes configurações:
+
+**A) Criação de Registro DNS no Sophos**
+*   **Ação:** Criar uma entrada DNS do tipo A na zona interna do Sophos.
+*   **Nome:** `historico.alianca`
+*   **IP de Destino:** `192.168.6.226`
+*   **Regra de Firewall:** Permitir o tráfego da Rede Administrativa para a Rede Industrial, exclusivamente na porta `443` (HTTPS) para este IP.
+
+**B) Distribuição do Certificado Raiz via GPO (Group Policy)**
+Como o servidor não possui acesso à internet para gerar um certificado público, ele utiliza uma Autoridade Certificadora (CA) interna para garantir a criptografia dos dados. Para que os navegadores da rede administrativa não exibam o aviso de "Site Não Seguro", precisamos que o certificado raiz dessa CA seja distribuído via GPO.
+
+*   **Ação:** Criar uma GPO para instalar o certificado raiz nos computadores da Rede Administrativa.
+*   **Como faremos:** Eu irei disponibilizar o arquivo `root.crt` (extraído do nosso servidor) para a equipe de TI.
+*   **Passo a Passo no Active Directory:**
+    1. Abrir o *Group Policy Management Console* (GPMC).
+    2. Criar uma nova GPO (ex: *Certificado Usina VHP*) e vinculá-la à OU dos computadores da administração.
+    3. Editar a GPO e navegar até: `Configuração do Computador` > `Políticas` > `Configurações do Windows` > `Configurações de Segurança` > `Políticas de Chave Pública` > `Autoridades de Certificação Raiz Confiáveis`.
+    4. Clicar com o botão direito, selecionar `Importar` e adicionar o arquivo `root.crt` que forneceremos.
+    5. Aplicar a GPO (executar `gpupdate /force` ou aguardar o ciclo padrão da rede).
+
+Essa abordagem garante que a usina tenha controle total sobre o tráfego (Zero Trust para a internet) e que a experiência do usuário final seja idêntica à de acessar qualquer outro sistema interno seguro da empresa.
+
+Fico à disposição para agendar uma reunião rápida, caso precisem de mais detalhes técnicos sobre o funcionamento do Proxy ou para a entrega do arquivo do certificado.
+
+Atenciosamente,
+
+
+Analista de Automação / Desenvolvedor do Projeto
+Usina VHP

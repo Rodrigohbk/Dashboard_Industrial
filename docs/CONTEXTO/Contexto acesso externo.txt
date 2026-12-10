@@ -1,0 +1,54 @@
+# Contexto de Arquitetura — Fases 4 e 7 (Acesso Local e Externo)
+
+**Data:** 03/12/2026
+**Status:** Planejamento e Definição de Arquitetura (Aguardando implementação)
+
+## 1. Infraestrutura Atual e Premissas
+*   **Servidor da Aplicação:** Atualmente na Rede Administrativa (`172.16.13.163`). Na entrega final, migrará para a **Rede Industrial** (`192.168.6.253`) para garantir menor latência na coleta Modbus.
+*   **Firewall / Roteador:** Sophos (gerencia o DNS local e possui IP Público da usina).
+*   **Rede:** Topologia em anel com Switches HPE (sujeita a instabilidades e timeouts).
+*   **Segurança (IT Master):** O TI da usina é restritivo. A regra de ouro é **não abrir portas de entrada (port forwarding)** no firewall Sophos para a internet. Todo acesso externo deve ser feito via túneis de saída (outbound) ou VPN.
+
+---
+
+## 2. Fase 4 — Hostname + HTTPS Local (Rede Administrativa)
+
+**Objetivo:** Acessar via `https://historico.usina` (ou similar) sem aviso de "Site não seguro", com custo zero.
+
+*   **Solução Escolhida:** Implementação do **Caddy** como Proxy Reverso (rodando em um container Docker).
+*   **Funcionamento:** O Caddy receberá as requisições na porta `443`, gerenciará um certificado SSL local (usando `tls internal`) e encaminhará o tráfego para o container do Grafana (porta 3000).
+*   **Solicitações ao TI:**
+    1.  Criar registro DNS interno no Sophos: `historico.usina` apontando para `192.168.6.253`.
+    2.  Criar regra de Firewall: Permitir que a Rede Administrativa (`172.16.13.0/24`) acesse a porta `443` (TCP) do servidor `192.168.6.253`.
+    3.  (Opcional/Recomendado) Distribuir o certificado raiz gerado pelo Caddy nos computadores da Rede Administrativa via GPO (Group Policy Object) para eliminar o aviso do navegador.
+
+---
+
+## 3. Fase 7 — Acesso Externo (Celular / Gestores)
+
+**Objetivo:** Acesso seguro para gestores fora da usina, com custo zero, sem expor portas na internet.
+
+### 3.1. Esclarecimento sobre VPS
+Como a usina já possui **IP Público** e **DNS (Sophos)**, **não é necessário alugar um VPS** (Servidor Virtual Privado na nuvem). A infraestrutura local da usina é suficiente para hospedar a solução de acesso externo, mantendo o controle e a soberania dos dados.
+
+### 3.2. Opções de Acesso Externo Mapeadas
+
+| Solução | Modelo | Prós | Contras / Riscos |
+| :--- | :--- | :--- | :--- |
+| **Cloudflare Tunnel** | Túnel Gerenciado (SaaS) | Muito estável. Não exige abertura de portas. Fácil configuração. Plano grátis para até 50 usuários. | Exige a compra de um domínio próprio (custo baixo). O tráfego passa pela Cloudflare (pode gerar questionamentos de segurança). |
+| **NetBird** | Zero Trust / Mesh (SaaS) | Gratuito para uso comercial (até 5 usuários). Controle de acesso granular. Não exige domínio. | Configuração um pouco mais técnica. |
+| **Twingate** | Zero Trust (SaaS) | Gratuito até 5 usuários. Sem necessidade de domínio. | Plano gratuito mais limitado em recursos que o NetBird. |
+| **Pangolin** | Túnel Self-Hosted | Controle total. Open Source. Pode rodar no próprio servidor da usina (usando o IP Público). | Requer configuração de proxy reverso mais complexa e exposição controlada no firewall Sophos. |
+| **Tailscale / ZeroTier** | VPN Mesh (SaaS) | Fáceis de usar. | **Uso proibido** nos planos gratuitos para ambientes comerciais (violação de termos). |
+
+### 3.3. Estratégia Recomendada (A ser decidida)
+*   **Caminho A (SaaS / Túnel):** Se o TI aprovar tráfego passando por terceiros, usar **Cloudflare Tunnel** (se houver domínio) ou **NetBird** (se não houver). O servidor da usina se conecta à nuvem (saída) e os gestores acessam a URL pública.
+*   **Caminho B (Self-Hosted com IP Público):** Se o TI exigir que os dados não passem por terceiros, instalar o **Pangolin** (ou WireGuard) no servidor da usina. O TI do Sophos precisará fazer o NAT (Network Address Translation) de uma porta específica (ex: 443) no IP público para o servidor interno, aplicando regras de segurança rigorosas.
+
+---
+
+## 4. Próximos Passos (Quando retomarmos)
+1.  Definir qual caminho (A ou B) será adotado para o acesso externo.
+2.  Escrever o documento formal em PDF para a liderança e o TI, detalhando a arquitetura escolhida, o passo a passo da configuração no Sophos e os riscos/mitigações.
+3.  Implementar o `docker-compose.yml` com o Caddy e o agente do túnel (se aplicável).
+4.  Testar o fluxo completo em ambiente de homologação antes de solicitar as mudanças no firewall de produção.

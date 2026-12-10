@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Solicitação de Rede e GPO - Usina VHP</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+        }
+        .header {
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            color: #0056b3;
+            margin: 0 0 10px 0;
+            font-size: 24px;
+        }
+        .meta-info {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        .meta-info strong {
+            color: #222;
+        }
+        h2 {
+            color: #0056b3;
+            font-size: 18px;
+            margin-top: 30px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+        h3 {
+            font-size: 16px;
+            color: #222;
+            margin-top: 20px;
+        }
+        ul, ol {
+            margin-top: 10px;
+            margin-bottom: 20px;
+        }
+        li {
+            margin-bottom: 8px;
+        }
+        .highlight-box {
+            background-color: #f8f9fa;
+            border-left: 4px solid #0056b3;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .code-block {
+            background-color: #f1f1f1;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            display: inline-block;
+        }
+        .footer {
+            margin-top: 50px;
+            font-size: 14px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Solicitação de Configuração de Rede e GPO</h1>
+        <div class="meta-info"><strong>Assunto:</strong> Infraestrutura de Rede para o Sistema de Monitoramento (Data Historian)</div>
+    </div>
+
+    <p>Prezado Adilson, bom dia.</p>
+    
+    <p>Escrevo para apresentar o novo sistema de monitoramento de dados (Data Historian) que estamos finalizando para a Usina Aliança e solicitar a configuração de itens de infraestrutura de rede para que o acesso à aplicação seja disponibilizado de forma profissional e segura.</p>
+
+    <h2>1. Sobre a Aplicação</h2>
+    <p>O sistema coleta dados diretamente do CLP Mestre e os disponibiliza em dashboards interativos (Grafana). O servidor está configurado com IP fixo <strong>192.168.6.226 na Rede Industrial</strong>. O acesso será realizado apenas por usuários da <strong>Rede Administrativa</strong>.</p>
+
+    <h2>2. O Motivo da Solicitação</h2>
+    <p>Para garantir a segurança e facilitar o uso pelos gestores, implementamos um servidor Proxy Reverso (Caddy) que gerenciará o HTTPS localmente. Para que essa experiência funcione perfeitamente, precisamos que o nome amigável <code>historico.alianca</code> seja resolvido na rede e que os navegadores confiem no certificado de segurança gerado por esse servidor.</p>
+
+    <h2>3. O que precisamos que o TI faça</h2>
+
+    <h3>A) Criação de Registro DNS e Regras de Firewall no Sophos</h3>
+    <ul>
+        <li><strong>Ação 1 (DNS):</strong> Criar uma entrada DNS do tipo A na zona interna do Sophos.
+            <ul>
+                <li><strong>Nome:</strong> historico.alianca</li>
+                <li><strong>IP de Destino:</strong> 192.168.6.226</li>
+            </ul>
+        </li>
+        <li><strong>Ação 2 (Firewall):</strong> Permitir o tráfego da Rede Administrativa para o IP <code>192.168.6.226</code> nas seguintes portas:
+            <ul>
+                <li><strong>Porta 443 (TCP):</strong> Para o acesso definitivo via HTTPS (Caddy).</li>
+                <li><strong>Porta 3000 (TCP):</strong> Liberação temporária para testes e homologação do MVP antes do HTTPS.</li>
+                <li><strong>Porta 80 (TCP):</strong> Para redirecionamento automático do Caddy para o HTTPS.</li>
+            </ul>
+        </li>
+    </ul>
+
+    <h3>B) Distribuição do Certificado Raiz via GPO (Group Policy)</h3>
+    <p>Como o servidor não possui acesso à internet para gerar um certificado público, ele utiliza uma CA (Autoridade Certificadora) interna (Caddy) para garantir a criptografia. Para que os navegadores não exibam o aviso de "Site Não Seguro", precisamos distribuir o certificado raiz via GPO.</p>
+    
+    <div class="highlight-box">
+        <strong>Ação:</strong> Criar uma GPO para instalar o certificado raiz nos computadores da Rede Administrativa.<br>
+        <strong>Como faremos:</strong> Eu disponibilizarei o arquivo <code>root.crt</code> para a equipe de TI.
+    </div>
+
+    <p><strong>Passo a Passo no Active Directory:</strong></p>
+    <ol>
+        <li>Abrir o <em>Group Policy Management Console</em> (GPMC).</li>
+        <li>Criar uma GPO (ex: <em>Certificado Monitoramento</em>) e vinculá-la à OU dos computadores da administração.</li>
+        <li>Editar a GPO e navegar até: <span class="code-block">Configuração do Computador > Políticas > Configurações do Windows > Configurações de Segurança > Políticas de Chave Pública > Autoridades de Certificação Raiz Confiáveis</span>.</li>
+        <li>Clicar com o botão direito, selecionar <code>Importar</code> e adicionar o arquivo <code>root.crt</code>.</li>
+        <li>Aplicar a GPO (executar <code>gpupdate /force</code> ou aguardar o ciclo padrão).</li>
+    </ol>
+
+    <p>Fico à disposição para alinhar os detalhes técnicos.</p>
+
+</body>
+</html>
+

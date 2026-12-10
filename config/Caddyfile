@@ -1,0 +1,19 @@
+{
+    servers {
+        protocols h1 h2
+    }
+}
+historico.alianca {
+    tls internal
+    reverse_proxy grafana:3000
+}
+
+192.168.6.253 {
+    tls internal
+    reverse_proxy grafana:3000
+}
+
+172.16.13.163 {
+    tls internal
+    reverse_proxy grafana:3000
+}

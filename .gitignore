@@ -1,9 +1,19 @@
-# Dependências e segredos
-**/node_modules/
-nodered-data/flows_cred.json
+# Segredos
 .env
 
-# Volumes de dados binários (não versionar)
-influxdb3-data/
-grafana-data/
-explorer-db/
+# Bancos de dados binários (Nunca subir)
+data/influxdb3/node0/snapshots
+data/influxdb3/node0/walS
+backups/
+
+# Credenciais do Node-RED
+data/nodered/flows_cred.json
+data/nodered/.sessions.json
+data/nodered/.config.runtime.json
+
+# Node & Lixo de Sistema
+node_modules/
+.npm/
+*.log
+*.catalog
+*.parquet
