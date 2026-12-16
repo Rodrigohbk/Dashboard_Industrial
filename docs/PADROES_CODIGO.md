@@ -1,4 +1,4 @@
-```markdown
+
 # 💻 Padrões de Código — Node-RED VHP
 
 Este documento estabelece as regras de desenvolvimento para os fluxos do Node-RED na Usina VHP. Seguir este padrão garante que qualquer pessoa da equipe consiga ler, manter e evoluir a aplicação sem precisar fazer "arqueologia" no código.
@@ -224,4 +224,3 @@ return msg;
 ---
 **Última atualização:** 16/12/2026
 **Responsável:** Rodrigo Dos Santos Honda
-```
