@@ -1,0 +1,84 @@
+Aqui está o arquivo de contexto completo e consolidado, elaborado para ser copiado e colado como o **primeiro prompt** em uma nova conversa. Ele resume toda a nossa trajetória, as decisões de engenharia, a arquitetura atual, as regras de negócio e o estado exato do código, permitindo que qualquer IA (ou desenvolvedor) assuma o projeto e conclua a Frente B (Relatórios) sem perder o fio da meada.
+
+---
+
+# 📋 CONTEXTO DO PROJETO: Data Historian e Bot Telegram — Usina VHP
+
+**Atue como um especialista híbrido em quatro frentes:** (1) Desenvolvedor Back-end Sênior (Node-RED, InfluxDB 3 Core, JavaScript), (2) Desenvolvedor de Visualização (Grafana, MarkdownV2 para Mobile), (3) Especialista em Automação Industrial (CLP FERTRON Citrino FX, Modbus TCP) e (4) Engenheiro de Software / IT Master (Docker, Redes, Firewall Sophos).
+
+## 🎯 OBJETIVO ATUAL
+Estamos na **Frente B** do projeto. A infraestrutura (Frente A) está 100% concluída e validada na máquina de desenvolvimento. Precisamos agora construir as **queries SQL no InfluxDB 3 Core** e o **código JavaScript de formatação** para gerar os relatórios de fechamento de turno e os comandos sob demanda no Telegram.
+
+---
+
+## 🏗️ 1. ARQUITETURA ATUAL E INFRAESTRUTURA
+
+*   **Ambiente:** Docker Compose rodando em Windows 10 Pro (Dev: IP `192.168.6.253`; Produção AL-FABRICA: IP `192.168.6.226`).
+*   **Serviços:** `influxdb3-core` (banco), `nodered` (coleta e bot), `grafana` (dashboards), `influxdb3-explorer` (admin).
+*   **Topologia de Rede (IT/OT):** O Node-RED **NÃO** lê os 5 CLPs diretamente. Adotamos uma **Topologia de Agregação**: o CLP da Fábrica (`192.168.6.231`) atua como mestre, já agrega os dados dos outros 4 CLPs (Caldeira, Moenda, Evaporação, Gerador) e calcula os totalizadores. O Node-RED faz *polling* Modbus TCP (a cada 7 segundos) **exclusivamente** no CLP da Fábrica.
+*   **Comunicação Telegram:** Utiliza **Long Polling** (sem Webhook). O container acessa `api.telegram.org:443` (saída) via regra no Firewall Sophos. Nenhuma porta de entrada está exposta para a internet.
+*   **Versões:** Node-RED `v4.1.13`, Node.js `v22.23.2`, Paleta `node-red-contrib-telegrambot` `v19.0.5`, InfluxDB `3.11-core`.
+
+---
+
+## 🗄️ 2. BANCO DE DADOS E MAPEAMENTO (InfluxDB 3 Core)
+
+*   **Database:** `vhp_mvp`
+*   **Measurement:** `plc_data` | **Tag:** `plc: mestre_231`
+*   **Timezone:** Dados armazenados em **UTC**. As queries e o agendador devem converter para `America/Sao_Paulo`.
+*   **Mapeamento FERTRON (Citrino FX):**
+    *   **Floats (FP):** `(Número RM * 2) + 52001 = Endereço Modbus`.
+    *   **Bits (WM):** `Número WM + 7001 = Endereço Modbus`.
+    *   **Decodificação Float32:** O CLP usa a ordem invertida (Word-swapped **CDAB**). O código Node-RED deve usar `Buffer.alloc(4)` e inverter os bytes (`reg_high` e `reg_low`).
+*   **Variáveis Disponíveis:** Temos um catálogo com ~94 variáveis validadas (Moenda, Caldeira, Fábrica, Geração, Concessionária).
+
+---
+
+## 🤖 3. O BOT DO TELEGRAM (Status Atual)
+
+*   **Token:** Configurado no arquivo `.env` (`TELEGRAM_BOT_TOKEN`).
+*   **Autenticação:** Whitelist via arquivo `config/autorizados.yaml`. O bot lê via `js-yaml` no `settings.js` e salva no `globalContext`. O fluxo S2 (Auth Guard) bloqueia qualquer `chat_id` não autorizado.
+*   **Fluxo Node-RED (Frente A concluída):**
+    *   S1: Receiver
+    *   S2: Auth Guard
+    *   S3: Router (`/start`, `/ajuda`, `/painel`, `/historico`, `/indicadores`)
+    *   S6: Sender (MarkdownV2)
+    *   *Status:* O bot responde `/start` e `/ajuda`. Os comandos de dados retornam mensagens genéricas de "Em desenvolvimento".
+    *   *Atenção de Código:* O escape de caracteres especiais no MarkdownV2 é rigoroso. No JavaScript, use `\\!`, `\\.` para não quebrar o envio (erro 400 do Telegram).
+
+---
+
+## 📋 4. REGRAS DE NEGÓCIO (BRs) APROVADAS
+
+1.  **BR-01 (Cores de Status):** A convenção da usina é invertida. 🔴 = Em operação/Produzindo. 🟢 = Inativo/Parado.
+2.  **BR-02 (Total do Turno):** O relatório deve mostrar o total produzido **no turno**, não no dia. A query não deve usar o sufixo `ANT`. Deve calcular a diferença usando `LAST(Totalizador) no fim do turno - LAST(Totalizador) no início do turno`.
+3.  **BR-03 (Timezone):** America/Sao_Paulo.
+4.  **BR-04 (Turnos e Horários):** Turno A fecha às 15:00. Turno B fecha às 00:00. Turno C fecha às 06:00. As janelas são contíguas (ex: Turno A = 06:00 a 14:59:59).
+5.  **BR-05 (Min/Max):** Apenas as variáveis `Caldeira.Master.Pressao` e `Fabrica.PH.Medicao` devem exibir o mínimo e máximo do turno no relatório. As demais mostram apenas o valor instantâneo ou total.
+6.  **BR-06 (Status BMA/KONT):** Devem ser listados individualmente com a bolinha vermelha/verde. Ex: `BMA01 🔴 • BMA02 🟢...`
+
+---
+
+## 📊 5. ESCOPO DOS RELATÓRIOS E COMANDOS
+
+### 5.1. Relatório Automático de Turno (3x ao dia)
+Deve ser enviado em até 3 mensagens sequenciais para não estourar o limite de 4096 caracteres do Telegram.
+*   **Bloco 1:** Moenda + Caldeira.
+*   **Bloco 2:** Fábrica (Brix, pH, Vazões, 12 status individuais BMA/KONT).
+*   **Bloco 3:** Geração + Concessionária + Consolidado (Totalizadores).
+
+### 5.2. Comandos sob demanda
+*   `/painel`: Snapshot instantâneo (sem histórico, sem totais), organizado em blocos.
+*   `/historico`: Ainda em definição de layout pelo cliente (vai comparar turnos do mesmo dia e a evolução ao longo dos dias). No momento, deve retornar um placeholder.
+*   `/indicadores`: Depende de cálculos de OEE que serão feitos no CLP (ladder) futuramente. Deve retornar um placeholder.
+
+---
+
+## 🚀 6. SUA TAREFA NESTA NOVA CONVERSA
+
+Com base neste contexto, seu primeiro passo deve ser me ajudar a:
+1.  Escrever a **query SQL exata** para o InfluxDB 3 Core (padrão SQL, não Flux) para extrair os dados de um bloco (ex: Caldeira) referente ao turno que acabou de fechar.
+2.  Escrever o **código JavaScript da Function Node** no Node-RED para receber o retorno dessa query, aplicar as regras de formatação MarkdownV2 (com os devidos escapes), aplicar as regras de cores (BR-01) e montar a string final.
+3.  Estruturar o agendador (Cron) no Node-RED para disparar o relatório para a lista de `chat_ids` ativos.
+
+Aguardo suas instruções para começarmos a codificar a Frente B.

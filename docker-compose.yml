@@ -155,6 +155,7 @@ services:
       # ── BOT TELEGRAM ──
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - AUTORIZADOS_PATH=/data/config/autorizados.yaml
+      - INFLUXDB_TOKEN=${INFLUXDB_TOKEN}
     healthcheck:
       # Testa se a porta 1880 está respondendo.
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/1880'"]

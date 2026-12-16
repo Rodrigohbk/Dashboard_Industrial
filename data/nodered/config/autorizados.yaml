@@ -22,5 +22,34 @@
 # ============================================================
 gestores:
   - chat_id: "5778595002"
-    nome: "DEV"
+    nome: "Rodrigo"
     ativo: 1
+
+  - chat_id: "6889505390"
+    nome: "Arisson"
+    ativo: 1
+
+  - chat_id: "5467626573"
+    nome: "Diego"
+    ativo: 1
+
+  - chat_id: "9103845448"
+    nome: "Rádil"
+    ativo: 1
+
+  - chat_id: "8335041227"
+    nome: "Edson"
+    ativo: 1
+
+  - chat_id: "1346348850"
+    nome: "Rafael"
+    ativo: 1
+
+  - chat_id: "9230238796"
+    nome: "Joao"
+    ativo: 1
+
+  - chat_id: "9295519453"
+    nome: "Branco"
+    ativo: 1
+
