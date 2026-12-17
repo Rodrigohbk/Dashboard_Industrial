@@ -27,6 +27,6 @@
         "debug": {
             "filter": "filterCurrent"
         },
-        "menu-menu-item-sidebar": false
+        "menu-menu-item-sidebar": true
     }
 }

@@ -236,8 +236,8 @@
         "serialConnectionDelay": 100,
         "serialAsciiResponseStartDelimiter": "0x3A",
         "unit_id": 255,
-        "commandDelay": "75",
-        "clientTimeout": 5000,
+        "commandDelay": 80,
+        "clientTimeout": "6000",
         "reconnectOnTimeout": true,
         "reconnectTimeout": 5000,
         "parallelUnitIdsAllowed": false,
@@ -2401,29 +2401,9 @@
         "y": 100,
         "wires": [
             [
-                "8a05ed31f7b8d49b"
+                "7d15673cf563fd8b"
             ],
             []
-        ]
-    },
-    {
-        "id": "8a05ed31f7b8d49b",
-        "type": "function",
-        "z": "d8c543e74fe6dc38",
-        "name": "S1: Parse comandos",
-        "func": "const original = msg.payload;\nconst texto = (original.content || '').trim();\nif (!texto.startsWith('/')) {\n    msg.payload = { chatId: original.chatId, text: texto, command: '/ajuda', args: '', raw: original };\n    return msg;\n}\nconst partes = texto.split(/\\s+/);\nconst comando = partes[0].toLowerCase().split('@')[0];\nmsg.payload = { chatId: original.chatId, text: texto, command: comando, args: partes.slice(1).join(' '), raw: original };\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 400,
-        "y": 100,
-        "wires": [
-            [
-                "6e0009dd1fa9343b"
-            ]
         ]
     },
     {
@@ -2506,10 +2486,10 @@
         "y": 100,
         "wires": [
             [
-                "80f6fcf714cfdd40"
+                "2754018965c7eb48"
             ],
             [
-                "0fd7b46709876aeb"
+                "f65c83151623e141"
             ],
             [
                 "850a30a4b8fe212e"
@@ -2533,47 +2513,7 @@
                 "e7bb9328a7a4bc10"
             ],
             [
-                "0fd7b46709876aeb"
-            ]
-        ]
-    },
-    {
-        "id": "80f6fcf714cfdd40",
-        "type": "function",
-        "z": "d8c543e74fe6dc38",
-        "name": "/start",
-        "func": "function esc(s) {\n    return String(s).replace(/[_*\\[\\]()~`>#+\\-=|{}.!\\\\]/g, '\\\\$&');\n}\n\nconst nome = (msg.auth && msg.auth.nome) ? msg.auth.nome : 'gestor';\n\nconst t =\n    '🏭 *Usina Aliança*\\n\\n' +\n    'Olá, *' + esc(nome) + '*\\\\! 👋\\n' +\n    'Bem\\\\-vindo ao Chat Bot da Usina Aliança\\\\.\\n\\n' +\n    '📊 Aqui você poderá consultar informações em tempo real, acompanhar o histórico dos turnos e visualizar indicadores de desempenho direto no seu celular\\\\.\\n\\n' +\n    '👇 *Segue abaixo as opções de comando:*\\n' +\n    '• /caldeira — Dados da Caldeira\\n' +\n    '• /moenda — Dados da Moenda\\n' +\n    '• /fabrica — Dados da Fábrica\\n' +\n    '• /gerador — Dados do Gerador\\n';\n\nmsg.payload = {\n    chatId: msg.payload.chatId,\n    type: 'message',\n    content: t,\n    options: { parse_mode: 'MarkdownV2' }\n};\n\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 1150,
-        "y": 40,
-        "wires": [
-            [
-                "5e6dbe200014803d"
-            ]
-        ]
-    },
-    {
-        "id": "0fd7b46709876aeb",
-        "type": "function",
-        "z": "d8c543e74fe6dc38",
-        "name": "/ajuda",
-        "func": "const t='📖 *Comandos disponíveis*\\n\\n/start — Início\\n/ajuda — Esta mensagem\\n/painel — Painel do processo\\n/historico — Histórico de turnos\\n/indicadores — Indicadores\\n/caldeira — Caldeira\\n/moenda — Moenda\\n/fabrica — Fábrica\\n/gerador — Gerador\\n\\n_MVP em desenvolvimento_\\\\!';\nmsg.payload={chatId:msg.payload.chatId,type:'message',content:t,options:{parse_mode:'MarkdownV2'}};\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 1150,
-        "y": 92.5,
-        "wires": [
-            [
-                "5e6dbe200014803d"
+                "f65c83151623e141"
             ]
         ]
     },
@@ -2850,7 +2790,7 @@
         "type": "function",
         "z": "d8c543e74fe6dc38",
         "name": "S3: Prep Query Fabrica",
-        "func": "// S3: Prep Query Fabrica — monta SQL + headers\n// Token vem do .env via docker-compose.yml (INFLUXDB_TOKEN no servico nodered)\nmsg.chatId = (msg.payload && msg.payload.chatId) || (msg.auth && msg.auth.chat_id) || msg.chatId;\n\nconst token = env.get('INFLUXDB_TOKEN') || '';\nif (!token) {\n  node.warn('[FABRICA] INFLUXDB_TOKEN ausente — verifique .env e docker-compose.yml');\n}\n\n// SQL: snapshot do ultimo valor NAO-NULO de cada coluna da Fabrica (40 vars)\n// dentro da janela de 1 hora. WHERE de tempo e obrigatorio para nao\n// estourar o query-file-limit (432 arquivos Parquet) do InfluxDB 3 Core.\n// ATENCAO: \"Fabrica.TotalizadorMelFinalEND.Vazao\" SEM espaco no final\n// (o CSV tem espaco, mas o schema real nao armazena).\nconst sql = `SELECT\n  MAX(time) AS ultima_coleta,\n  SELECTOR_LAST(\"Fabrica.BMA01MassaA.Status\", time)['value'] AS bma01,\n  SELECTOR_LAST(\"Fabrica.BMA02MassaA.Status\", time)['value'] AS bma02,\n  SELECTOR_LAST(\"Fabrica.BMA03MassaA.Status\", time)['value'] AS bma03,\n  SELECTOR_LAST(\"Fabrica.BMA04MassaA.Status\", time)['value'] AS bma04,\n  SELECTOR_LAST(\"Fabrica.BMA05MassaA.Status\", time)['value'] AS bma05,\n  SELECTOR_LAST(\"Fabrica.BMA06MassaA.Status\", time)['value'] AS bma06,\n  SELECTOR_LAST(\"Fabrica.KONT01MassaB.Status\", time)['value'] AS kont01,\n  SELECTOR_LAST(\"Fabrica.KONT02MassaB.Status\", time)['value'] AS kont02,\n  SELECTOR_LAST(\"Fabrica.KONT03MassaB.Status\", time)['value'] AS kont03,\n  SELECTOR_LAST(\"Fabrica.KONT04MassaB.Status\", time)['value'] AS kont04,\n  SELECTOR_LAST(\"Fabrica.KONT05MassaB.Status\", time)['value'] AS kont05,\n  SELECTOR_LAST(\"Fabrica.KONT06MassaB.Status\", time)['value'] AS kont06,\n  SELECTOR_LAST(\"Fabrica.PH.Medicao\", time)['value'] AS ph,\n  SELECTOR_LAST(\"Fabrica.MassaB.Nivel\", time)['value'] AS massa_b_nivel,\n  SELECTOR_LAST(\"Fabrica.V1.Pressao\", time)['value'] AS v1_pressao,\n  SELECTOR_LAST(\"Fabrica.Dosado.Nivel\", time)['value'] AS dosado_nivel,\n  SELECTOR_LAST(\"Fabrica.Xarope.Nivel\", time)['value'] AS xarope_nivel,\n  SELECTOR_LAST(\"Fabrica.Clarificado.Vazao\", time)['value'] AS clarificado_vazao,\n  SELECTOR_LAST(\"Fabrica.BrixXarope.Valor\", time)['value'] AS brix_xarope,\n  SELECTOR_LAST(\"Fabrica.Decantador.Temperatura\", time)['value'] AS decantador_temp,\n  SELECTOR_LAST(\"Fabrica.MassaA.Nivel\", time)['value'] AS massa_a_nivel,\n  SELECTOR_LAST(\"Fabrica.Dosado.Vazao\", time)['value'] AS dosado_vazao,\n  SELECTOR_LAST(\"Fabrica.Filtrado.Vazao\", time)['value'] AS filtrado_vazao,\n  SELECTOR_LAST(\"Fabrica.Xarope.Vazao\", time)['value'] AS xarope_vazao,\n  SELECTOR_LAST(\"Fabrica.Lodo.Vazao\", time)['value'] AS lodo_vazao,\n  SELECTOR_LAST(\"Fabrica.Clarificado.Nivel\", time)['value'] AS clarificado_nivel,\n  SELECTOR_LAST(\"Fabrica.AguaBruta.Pressao\", time)['value'] AS agua_bruta_pressao,\n  SELECTOR_LAST(\"Fabrica.MelFinal.Vazao\", time)['value'] AS mel_final_vazao,\n  SELECTOR_LAST(\"Fabrica.TotalizadorLodo.Vazao\", time)['value'] AS tot_lodo,\n  SELECTOR_LAST(\"Fabrica.TotalizadorLodoEND.Vazao\", time)['value'] AS tot_lodo_end,\n  SELECTOR_LAST(\"Fabrica.TotalizadorMelFinal.Vazao\", time)['value'] AS tot_mel_final,\n  SELECTOR_LAST(\"Fabrica.TotalizadorMelFinalEND.Vazao\", time)['value'] AS tot_mel_final_end,\n  SELECTOR_LAST(\"Fabrica.TotalizadorXarope.Vazao\", time)['value'] AS tot_xarope,\n  SELECTOR_LAST(\"Fabrica.TotalizadorXaropeANT.Vazao\", time)['value'] AS tot_xarope_ant,\n  SELECTOR_LAST(\"Fabrica.TotalizadorFiltrado.Vazao\", time)['value'] AS tot_filtrado,\n  SELECTOR_LAST(\"Fabrica.TotalizadorFiltradoANT.Vazao\", time)['value'] AS tot_filtrado_ant,\n  SELECTOR_LAST(\"Fabrica.TotalizadorClarificado.Vazao\", time)['value'] AS tot_clarificado,\n  SELECTOR_LAST(\"Fabrica.TotalizadorClarificadoANT.Vazao\", time)['value'] AS tot_clarificado_ant,\n  SELECTOR_LAST(\"Fabrica.TotalizadorDosado.Vazao\", time)['value'] AS tot_dosado,\n  SELECTOR_LAST(\"Fabrica.TotalizadorDosadoANT.Vazao\", time)['value'] AS tot_dosado_ant\nFROM plc_data\nWHERE time >= now() - INTERVAL '1 hour'`;\n\nmsg.headers = { 'Content-Type': 'application/json' };\nif (token) {\n  msg.headers['Authorization'] = 'Bearer ' + token;\n}\n\nmsg.payload = {\n  db: 'vhp_mvp',\n  q: sql,\n  format: 'json'\n};\nmsg.queryType = 'fabrica';\nreturn msg;",
+        "func": "// S3: Prep Query Fabrica — monta SQL + headers\n// Token vem do .env via docker-compose.yml (INFLUXDB_TOKEN no servico nodered)\nmsg.chatId = (msg.payload && msg.payload.chatId) || (msg.auth && msg.auth.chat_id) || msg.chatId;\n\nconst token = env.get('INFLUXDB_TOKEN') || '';\nif (!token) {\n  node.warn('[FABRICA] INFLUXDB_TOKEN ausente — verifique .env e docker-compose.yml');\n}\n\n// SQL: snapshot do ultimo valor NAO-NULO de cada coluna da Fabrica (40 vars)\n// dentro da janela de 1 hora. WHERE de tempo e obrigatorio para nao\n// estourar o query-file-limit (432 arquivos Parquet) do InfluxDB 3 Core.\n// ATENCAO: \"Fabrica.TotalizadorMelFinalEND.Vazao\" SEM espaco no final\n// (o CSV tem espaco, mas o schema real nao armazena).\nconst sql = `SELECT\n  MAX(time) AS ultima_coleta,\n  SELECTOR_LAST(\"Fabrica.BMA01MassaA.Status\", time)['value'] AS bma01,\n  SELECTOR_LAST(\"Fabrica.BMA02MassaA.Status\", time)['value'] AS bma02,\n  SELECTOR_LAST(\"Fabrica.BMA03MassaA.Status\", time)['value'] AS bma03,\n  SELECTOR_LAST(\"Fabrica.BMA04MassaA.Status\", time)['value'] AS bma04,\n  SELECTOR_LAST(\"Fabrica.BMA05MassaA.Status\", time)['value'] AS bma05,\n  SELECTOR_LAST(\"Fabrica.BMA06MassaA.Status\", time)['value'] AS bma06,\n  SELECTOR_LAST(\"Fabrica.KONT01MassaB.Status\", time)['value'] AS kont01,\n  SELECTOR_LAST(\"Fabrica.KONT02MassaB.Status\", time)['value'] AS kont02,\n  SELECTOR_LAST(\"Fabrica.KONT03MassaB.Status\", time)['value'] AS kont03,\n  SELECTOR_LAST(\"Fabrica.KONT04MassaB.Status\", time)['value'] AS kont04,\n  SELECTOR_LAST(\"Fabrica.KONT05MassaB.Status\", time)['value'] AS kont05,\n  SELECTOR_LAST(\"Fabrica.KONT06MassaB.Status\", time)['value'] AS kont06,\n  SELECTOR_LAST(\"Fabrica.PH.Medicao\", time)['value'] AS ph,\n  SELECTOR_LAST(\"Fabrica.MassaB.Nivel\", time)['value'] AS massa_b_nivel,\n  SELECTOR_LAST(\"Fabrica.V1.Pressao\", time)['value'] AS v1_pressao,\n  SELECTOR_LAST(\"Fabrica.Dosado.Nivel\", time)['value'] AS dosado_nivel,\n  SELECTOR_LAST(\"Fabrica.Xarope.Nivel\", time)['value'] AS xarope_nivel,\n  SELECTOR_LAST(\"Fabrica.Clarificado.Vazao\", time)['value'] AS clarificado_vazao,\n  SELECTOR_LAST(\"Fabrica.BrixXarope.Valor\", time)['value'] AS brix_xarope,\n  SELECTOR_LAST(\"Fabrica.Decantador.Temperatura\", time)['value'] AS decantador_temp,\n  SELECTOR_LAST(\"Fabrica.MassaA.Nivel\", time)['value'] AS massa_a_nivel,\n  SELECTOR_LAST(\"Fabrica.Dosado.Vazao\", time)['value'] AS dosado_vazao,\n  SELECTOR_LAST(\"Fabrica.Filtrado.Vazao\", time)['value'] AS filtrado_vazao,\n  SELECTOR_LAST(\"Fabrica.Xarope.Vazao\", time)['value'] AS xarope_vazao,\n  SELECTOR_LAST(\"Fabrica.Lodo.Vazao\", time)['value'] AS lodo_vazao,\n  SELECTOR_LAST(\"Fabrica.Clarificado.Nivel\", time)['value'] AS clarificado_nivel,\n  SELECTOR_LAST(\"Fabrica.AguaBruta.Pressao\", time)['value'] AS agua_bruta_pressao,\n  SELECTOR_LAST(\"Fabrica.MelFinal.Vazao\", time)['value'] AS mel_final_vazao,\n  SELECTOR_LAST(\"Fabrica.CaldoMoenda.Vazao\", time)['value'] AS caldo_moenda_vazao,\n  SELECTOR_LAST(\"Fabrica.TotalizadorLodo.Vazao\", time)['value'] AS tot_lodo,\n  SELECTOR_LAST(\"Fabrica.TotalizadorLodoEND.Vazao\", time)['value'] AS tot_lodo_end,\n  SELECTOR_LAST(\"Fabrica.TotalizadorMelFinal.Vazao\", time)['value'] AS tot_mel_final,\n  SELECTOR_LAST(\"Fabrica.TotalizadorMelFinalEND.Vazao\", time)['value'] AS tot_mel_final_end,\n  SELECTOR_LAST(\"Fabrica.TotalizadorXarope.Vazao\", time)['value'] AS tot_xarope,\n  SELECTOR_LAST(\"Fabrica.TotalizadorXaropeANT.Vazao\", time)['value'] AS tot_xarope_ant,\n  SELECTOR_LAST(\"Fabrica.TotalizadorFiltrado.Vazao\", time)['value'] AS tot_filtrado,\n  SELECTOR_LAST(\"Fabrica.TotalizadorFiltradoANT.Vazao\", time)['value'] AS tot_filtrado_ant,\n  SELECTOR_LAST(\"Fabrica.TotalizadorClarificado.Vazao\", time)['value'] AS tot_clarificado,\n  SELECTOR_LAST(\"Fabrica.TotalizadorClarificadoANT.Vazao\", time)['value'] AS tot_clarificado_ant,\n  SELECTOR_LAST(\"Fabrica.TotalizadorDosado.Vazao\", time)['value'] AS tot_dosado,\n  SELECTOR_LAST(\"Fabrica.TotalizadorDosadoANT.Vazao\", time)['value'] AS tot_dosado_ant,\n  SELECTOR_LAST(\"Fabrica.TotalizadorCaldoMoenda.Vazao\", time)['value'] AS tot_caldo_moenda,\n  SELECTOR_LAST(\"Fabrica.TotalizadorCaldoMoendaANT.Vazao\", time)['value'] AS tot_caldo_moenda_ant\nFROM plc_data\nWHERE time >= now() - INTERVAL '1 hour'`;\n\nmsg.headers = { 'Content-Type': 'application/json' };\nif (token) {\n  msg.headers['Authorization'] = 'Bearer ' + token;\n}\n\nmsg.payload = {\n  db: 'vhp_mvp',\n  q: sql,\n  format: 'json'\n};\nmsg.queryType = 'fabrica';\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -2951,7 +2891,7 @@
         "type": "function",
         "z": "d8c543e74fe6dc38",
         "name": "S3: Format Fabrica",
-        "func": "// S3: Format Fabrica — visual mobile-first (MarkdownV2 + blockquotes + emojis em 2 mensagens)\nnode.log('[FABRICA] Format executou'); // diagnostico temporario — remover apos validacao\n\nfunction esc(s) {\n  return String(s).replace(/[_*\\[\\]()~`>#+\\-=|{}.!\\\\]/g, '\\\\$&');\n}\nfunction fmtNum(v) {\n  if (v === null || v === undefined) return '—';\n  const n = Number(v);\n  if (!Number.isFinite(n)) return '—';\n  let s = n.toFixed(2).replace('.', ',');\n  if (s.endsWith(',00')) s = s.slice(0, -3);\n  else if (s.endsWith('0')) s = s.slice(0, -1);\n  return s.replace('-', '\\\\-');\n}\nfunction fmtVal(v, unit) {\n  const n = fmtNum(v);\n  return unit ? n + ' ' + unit : n;\n}\nfunction fmtStatus(v) {\n  if (v === null || v === undefined) return '⚪ N/D';\n  const n = Number(v);\n  if (!Number.isFinite(n)) return '⚪ N/D';\n  return n >= 0.5 ? '🔴 PRODUZINDO' : '🟢 INATIVO';\n}\nfunction fmtTime(iso) {\n  if (!iso) return 'N/D';\n  const s = (typeof iso === 'string' && !/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(iso)) ? iso + 'Z' : iso;\n  const d = new Date(s);\n  if (isNaN(d.getTime())) return 'N/D';\n  return new Intl.DateTimeFormat('pt-BR', {\n    timeZone: 'America/Sao_Paulo',\n    day: '2-digit', month: '2-digit', year: 'numeric',\n    hour: '2-digit', minute: '2-digit', second: '2-digit'\n  }).format(d);\n}\n\nconst chatId = msg.chatId || (msg.auth && msg.auth.chat_id) || (msg.payload && msg.payload.chatId);\nconst statusCode = msg.statusCode || 0;\nconst rawText = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload);\n\nif (msg.error || statusCode >= 400) {\n  const detail = (msg.error && (msg.error.message || String(msg.error))) || rawText || 'Erro desconhecido';\n  node.error('[FABRICA] HTTP ' + statusCode + ' - ' + detail, msg);\n  msg.payload = {\n    chatId: chatId,\n    type: 'message',\n    content: '🚨 *Erro na consulta da Fabrica*\\n\\n>⚠️ HTTP `' + statusCode + '`\\n>_' + esc(detail.slice(0, 500)) + '_',\n    options: { parse_mode: 'MarkdownV2' }\n  };\n  return msg;\n}\n\nlet rows = [];\ntry {\n  const parsed = typeof msg.payload === 'string' ? JSON.parse(msg.payload) : msg.payload;\n  if (Array.isArray(parsed)) rows = parsed;\n  else if (parsed && Array.isArray(parsed.results)) rows = parsed.results;\n  else if (parsed && Array.isArray(parsed.data)) rows = parsed.data;\n} catch (e) {\n  msg.payload = {\n    chatId: chatId,\n    type: 'message',\n    content: '🚨 *Resposta inesperada do InfluxDB*\\n\\n>_' + esc(rawText.slice(0, 500)) + '_',\n    options: { parse_mode: 'MarkdownV2' }\n  };\n  return msg;\n}\n\nif (rows.length === 0 || !rows[0].ultima_coleta) {\n  msg.payload = {\n    chatId: chatId,\n    type: 'message',\n    content: '🍬 *FÁBRICA*\\n\\n>⚠️ ' + esc('Sem dados nas últimas leituras.'),\n    options: { parse_mode: 'MarkdownV2' }\n  };\n  return msg;\n}\n\nconst row = rows[0];\nconst coleta = fmtTime(row.ultima_coleta);\n\n// Mensagem 1/2 — Processo (28 vars)\nlet linhas1 = [];\nlinhas1.push('🍬 *FÁBRICA ' + esc('(1/2)') + '*');\nlinhas1.push('⏱️ _Coleta: ' + esc(coleta) + '_');\nlinhas1.push('');\nlinhas1.push('🌀 *Centrífugas Massa A*');\nlinhas1.push('>🌀 BMA01: ' + fmtStatus(row.bma01));\nlinhas1.push('>🌀 BMA02: ' + fmtStatus(row.bma02));\nlinhas1.push('>🌀 BMA03: ' + fmtStatus(row.bma03));\nlinhas1.push('>🌀 BMA04: ' + fmtStatus(row.bma04));\nlinhas1.push('>🌀 BMA05: ' + fmtStatus(row.bma05));\nlinhas1.push('>🌀 BMA06: ' + fmtStatus(row.bma06));\nlinhas1.push('');\nlinhas1.push('🌀 *Centrífugas Massa B*');\nlinhas1.push('>🌀 KONT01: ' + fmtStatus(row.kont01));\nlinhas1.push('>🌀 KONT02: ' + fmtStatus(row.kont02));\nlinhas1.push('>🌀 KONT03: ' + fmtStatus(row.kont03));\nlinhas1.push('>🌀 KONT04: ' + fmtStatus(row.kont04));\nlinhas1.push('>🌀 KONT05: ' + fmtStatus(row.kont05));\nlinhas1.push('>🌀 KONT06: ' + fmtStatus(row.kont06));\nlinhas1.push('');\nlinhas1.push('⚙️ *Processo*');\nlinhas1.push('>🧪 PH: *' + fmtVal(row.ph, 'PH') + '*');\nlinhas1.push('>🍯 Brix Xarope: *' + fmtVal(row.brix_xarope, 'Brix') + '*');\nlinhas1.push('>📏 Nível Massa A: *' + fmtVal(row.massa_a_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Massa B: *' + fmtVal(row.massa_b_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Dosado: *' + fmtVal(row.dosado_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Xarope: *' + fmtVal(row.xarope_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Clarificado: *' + fmtVal(row.clarificado_nivel, '%') + '*');\nlinhas1.push('>📈 Pressão V1: *' + fmtVal(row.v1_pressao, 'Kgf/cm²') + '*');\nlinhas1.push('>📈 Pressão Água Bruta: *' + fmtVal(row.agua_bruta_pressao, 'Kgf/cm²') + '*');\nlinhas1.push('>🌡️ Temperatura Decantador: *' + fmtVal(row.decantador_temp, '°C') + '*');\nlinhas1.push('>🚰 Vazão Dosado: *' + fmtVal(row.dosado_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Clarificado: *' + fmtVal(row.clarificado_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Filtrado: *' + fmtVal(row.filtrado_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Xarope: *' + fmtVal(row.xarope_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Mel Final: *' + fmtVal(row.mel_final_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Lodo: *' + fmtVal(row.lodo_vazao, 'm³/H') + '*');\n\n// Mensagem 2/2 — Totalizadores (12 vars, formato compacto)\nlet linhas2 = [];\nlinhas2.push('🍬 *FÁBRICA ' + esc('(2/2)') + '*');\nlinhas2.push('⏱️ _Coleta: ' + esc(coleta) + '_');\nlinhas2.push('');\nlinhas2.push('📊 *Totalizadores*');\nlinhas2.push('>🚰 Dosado: *' + fmtVal(row.tot_dosado, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_dosado_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🚰 Clarificado: *' + fmtVal(row.tot_clarificado, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_clarificado_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🚰 Filtrado: *' + fmtVal(row.tot_filtrado, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_filtrado_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🍯 Xarope: *' + fmtVal(row.tot_xarope, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_xarope_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🍯 Mel Final: *' + fmtVal(row.tot_mel_final, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_mel_final_end, 'm³/dia') + '\\\\)');\nlinhas2.push('>🚰 Lodo: *' + fmtVal(row.tot_lodo, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_lodo_end, 'm³/dia') + '\\\\)');\n\nconst msg1 = Object.assign({}, msg);\nmsg1.payload = {\n  chatId: chatId,\n  type: 'message',\n  content: linhas1.join('\\n'),\n  options: { parse_mode: 'MarkdownV2' }\n};\n\nconst msg2 = Object.assign({}, msg);\nmsg2.payload = {\n  chatId: chatId,\n  type: 'message',\n  content: linhas2.join('\\n'),\n  options: { parse_mode: 'MarkdownV2' }\n};\n\nnode.send(msg1);\nnode.send(msg2);\nreturn null;",
+        "func": "// S3: Format Fabrica — visual mobile-first (MarkdownV2 + blockquotes + emojis em 2 mensagens)\nnode.log('[FABRICA] Format executou'); // diagnostico temporario — remover apos validacao\n\nfunction esc(s) {\n  return String(s).replace(/[_*\\[\\]()~`>#+\\-=|{}.!\\\\]/g, '\\\\$&');\n}\nfunction fmtNum(v) {\n  if (v === null || v === undefined) return '—';\n  const n = Number(v);\n  if (!Number.isFinite(n)) return '—';\n  let s = n.toFixed(2).replace('.', ',');\n  if (s.endsWith(',00')) s = s.slice(0, -3);\n  else if (s.endsWith('0')) s = s.slice(0, -1);\n  return s.replace('-', '\\\\-');\n}\nfunction fmtVal(v, unit) {\n  const n = fmtNum(v);\n  return unit ? n + ' ' + unit : n;\n}\nfunction fmtStatus(v) {\n  if (v === null || v === undefined) return '⚪ N/D';\n  const n = Number(v);\n  if (!Number.isFinite(n)) return '⚪ N/D';\n  return n >= 0.5 ? '🔴 PRODUZINDO' : '🟢 INATIVO';\n}\nfunction fmtTime(iso) {\n  if (!iso) return 'N/D';\n  const s = (typeof iso === 'string' && !/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(iso)) ? iso + 'Z' : iso;\n  const d = new Date(s);\n  if (isNaN(d.getTime())) return 'N/D';\n  return new Intl.DateTimeFormat('pt-BR', {\n    timeZone: 'America/Sao_Paulo',\n    day: '2-digit', month: '2-digit', year: 'numeric',\n    hour: '2-digit', minute: '2-digit', second: '2-digit'\n  }).format(d);\n}\n\nconst chatId = msg.chatId || (msg.auth && msg.auth.chat_id) || (msg.payload && msg.payload.chatId);\nconst statusCode = msg.statusCode || 0;\nconst rawText = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload);\n\nif (msg.error || statusCode >= 400) {\n  const detail = (msg.error && (msg.error.message || String(msg.error))) || rawText || 'Erro desconhecido';\n  node.error('[FABRICA] HTTP ' + statusCode + ' - ' + detail, msg);\n  msg.payload = {\n    chatId: chatId,\n    type: 'message',\n    content: '🚨 *Erro na consulta da Fabrica*\\n\\n>⚠️ HTTP `' + statusCode + '`\\n>_' + esc(detail.slice(0, 500)) + '_',\n    options: { parse_mode: 'MarkdownV2' }\n  };\n  return msg;\n}\n\nlet rows = [];\ntry {\n  const parsed = typeof msg.payload === 'string' ? JSON.parse(msg.payload) : msg.payload;\n  if (Array.isArray(parsed)) rows = parsed;\n  else if (parsed && Array.isArray(parsed.results)) rows = parsed.results;\n  else if (parsed && Array.isArray(parsed.data)) rows = parsed.data;\n} catch (e) {\n  msg.payload = {\n    chatId: chatId,\n    type: 'message',\n    content: '🚨 *Resposta inesperada do InfluxDB*\\n\\n>_' + esc(rawText.slice(0, 500)) + '_',\n    options: { parse_mode: 'MarkdownV2' }\n  };\n  return msg;\n}\n\nif (rows.length === 0 || !rows[0].ultima_coleta) {\n  msg.payload = {\n    chatId: chatId,\n    type: 'message',\n    content: '🍬 *FÁBRICA*\\n\\n>⚠️ ' + esc('Sem dados nas últimas leituras.'),\n    options: { parse_mode: 'MarkdownV2' }\n  };\n  return msg;\n}\n\nconst row = rows[0];\nconst coleta = fmtTime(row.ultima_coleta);\n\n// Mensagem 1/2 — Processo (28 vars)\nlet linhas1 = [];\nlinhas1.push('🍬 *FÁBRICA ' + esc('(1/2)') + '*');\nlinhas1.push('⏱️ _Coleta: ' + esc(coleta) + '_');\nlinhas1.push('');\nlinhas1.push('🌀 *Centrífugas Massa A*');\nlinhas1.push('>🌀 BMA01: ' + fmtStatus(row.bma01));\nlinhas1.push('>🌀 BMA02: ' + fmtStatus(row.bma02));\nlinhas1.push('>🌀 BMA03: ' + fmtStatus(row.bma03));\nlinhas1.push('>🌀 BMA04: ' + fmtStatus(row.bma04));\nlinhas1.push('>🌀 BMA05: ' + fmtStatus(row.bma05));\nlinhas1.push('>🌀 BMA06: ' + fmtStatus(row.bma06));\nlinhas1.push('');\nlinhas1.push('🌀 *Centrífugas Massa B*');\nlinhas1.push('>🌀 KONT01: ' + fmtStatus(row.kont01));\nlinhas1.push('>🌀 KONT02: ' + fmtStatus(row.kont02));\nlinhas1.push('>🌀 KONT03: ' + fmtStatus(row.kont03));\nlinhas1.push('>🌀 KONT04: ' + fmtStatus(row.kont04));\nlinhas1.push('>🌀 KONT05: ' + fmtStatus(row.kont05));\nlinhas1.push('>🌀 KONT06: ' + fmtStatus(row.kont06));\nlinhas1.push('');\nlinhas1.push('⚙️ *Processo*');\nlinhas1.push('>🧪 PH: *' + fmtVal(row.ph, 'PH') + '*');\nlinhas1.push('>🍯 Brix Xarope: *' + fmtVal(row.brix_xarope, 'Brix') + '*');\nlinhas1.push('>📏 Nível Massa A: *' + fmtVal(row.massa_a_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Massa B: *' + fmtVal(row.massa_b_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Dosado: *' + fmtVal(row.dosado_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Xarope: *' + fmtVal(row.xarope_nivel, '%') + '*');\nlinhas1.push('>📏 Nível Clarificado: *' + fmtVal(row.clarificado_nivel, '%') + '*');\nlinhas1.push('>📈 Pressão V1: *' + fmtVal(row.v1_pressao, 'Kgf/cm²') + '*');\nlinhas1.push('>📈 Pressão Água Bruta: *' + fmtVal(row.agua_bruta_pressao, 'Kgf/cm²') + '*');\nlinhas1.push('>🌡️ Temperatura Decantador: *' + fmtVal(row.decantador_temp, '°C') + '*');\nlinhas1.push('>🚰 Vazão Caldo Moenda: *' + fmtVal(row.caldo_moenda_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Dosado: *' + fmtVal(row.dosado_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Clarificado: *' + fmtVal(row.clarificado_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Filtrado: *' + fmtVal(row.filtrado_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Xarope: *' + fmtVal(row.xarope_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Mel Final: *' + fmtVal(row.mel_final_vazao, 'm³/H') + '*');\nlinhas1.push('>🚰 Vazão Lodo: *' + fmtVal(row.lodo_vazao, 'm³/H') + '*');\n\n// Mensagem 2/2 — Totalizadores (12 vars, formato compacto)\nlet linhas2 = [];\nlinhas2.push('🍬 *FÁBRICA ' + esc('(2/2)') + '*');\nlinhas2.push('⏱️ _Coleta: ' + esc(coleta) + '_');\nlinhas2.push('');\nlinhas2.push('📊 *Totalizadores*');\nlinhas2.push('>🚰 Caldo Moenda: *' + fmtVal(row.tot_caldo_moenda, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_caldo_moenda_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🚰 Dosado: *' + fmtVal(row.tot_dosado, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_dosado_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🚰 Clarificado: *' + fmtVal(row.tot_clarificado, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_clarificado_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🚰 Filtrado: *' + fmtVal(row.tot_filtrado, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_filtrado_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🍯 Xarope: *' + fmtVal(row.tot_xarope, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_xarope_ant, 'm³/dia') + '\\\\)');\nlinhas2.push('>🍯 Mel Final: *' + fmtVal(row.tot_mel_final, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_mel_final_end, 'm³/dia') + '\\\\)');\nlinhas2.push('>🚰 Lodo: *' + fmtVal(row.tot_lodo, 'm³/dia') + '* \\\\(ontem: ' + fmtVal(row.tot_lodo_end, 'm³/dia') + '\\\\)');\n\nconst msg1 = Object.assign({}, msg);\nmsg1.payload = {\n  chatId: chatId,\n  type: 'message',\n  content: linhas1.join('\\n'),\n  options: { parse_mode: 'MarkdownV2' }\n};\n\nconst msg2 = Object.assign({}, msg);\nmsg2.payload = {\n  chatId: chatId,\n  type: 'message',\n  content: linhas2.join('\\n'),\n  options: { parse_mode: 'MarkdownV2' }\n};\n\nnode.send(msg1);\nnode.send(msg2);\nreturn null;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -2980,6 +2920,66 @@
         "libs": [],
         "x": 1700,
         "y": 460,
+        "wires": [
+            [
+                "5e6dbe200014803d"
+            ]
+        ]
+    },
+    {
+        "id": "7d15673cf563fd8b",
+        "type": "function",
+        "z": "d8c543e74fe6dc38",
+        "name": "S1: Parse comandos",
+        "func": "// S1: Parse comandos — aceita comandos (/...) e rotulos do Reply Keyboard\nconst original = msg.payload;\nconst texto = (original.content || '').trim();\n\nif (!texto.startsWith('/')) {\n    // Mapeamento dos rotulos do Reply Keyboard para comandos internos.\n    // Os textos devem ser identicos aos definidos em /start (reply_markup.keyboard).\n    const MAP = {\n        '🔥 Caldeira': '/caldeira',\n        '🌾 Moenda': '/moenda',\n        '⚡ Gerador': '/gerador',\n        '🍬 Fábrica': '/fabrica'\n    };\n    if (MAP[texto]) {\n        msg.payload = { chatId: original.chatId, text: texto, command: MAP[texto], args: '', raw: original };\n        return msg;\n    }\n    // Fallback: texto livre -> /ajuda\n    msg.payload = { chatId: original.chatId, text: texto, command: '/ajuda', args: '', raw: original };\n    return msg;\n}\n\nconst partes = texto.split(/\\s+/);\nconst comando = partes[0].toLowerCase().split('@')[0];\nmsg.payload = { chatId: original.chatId, text: texto, command: comando, args: partes.slice(1).join(' '), raw: original };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 100,
+        "wires": [
+            [
+                "6e0009dd1fa9343b"
+            ]
+        ]
+    },
+    {
+        "id": "2754018965c7eb48",
+        "type": "function",
+        "z": "d8c543e74fe6dc38",
+        "name": "/start",
+        "func": "function esc(s) {\n    return String(s).replace(/[_*\\[\\]()~`>#+\\-=|{}.!\\\\]/g, '\\\\$&');\n}\n\nconst nome = (msg.auth && msg.auth.nome) ? msg.auth.nome : 'gestor';\n\nconst t =\n    '🏭 *Usina Aliança*\\n\\n' +\n    'Olá, *' + esc(nome) + '*\\\\! 👋\\n' +\n    'Bem\\\\-vindo ao Chat Bot da Usina Aliança\\\\.\\n\\n' +\n    '📊 Aqui você poderá consultar informações em tempo real, acompanhar o histórico dos turnos e visualizar indicadores de desempenho direto no seu celular\\\\.\\n\\n' +\n    '👇 Toque em um dos botões para começar\\\\.';\n\n// Reply Keyboard 2x2, persistente: fica visivel na parte inferior mesmo apos\n// varias mensagens e rolagem. Cada toque envia o texto do botao como mensagem\n// comum, que o S1: Parse comandos traduz para o comando interno.\nmsg.payload = {\n    chatId: msg.payload.chatId,\n    type: 'message',\n    content: t,\n    options: {\n        parse_mode: 'MarkdownV2',\n        reply_markup: {\n            keyboard: [\n                [ { text: '🔥 Caldeira' }, { text: '🌾 Moenda' } ],\n                [ { text: '⚡ Gerador' }, { text: '🍬 Fábrica' } ]\n            ],\n            resize_keyboard: true,\n            is_persistent: true\n        }\n    }\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1150,
+        "y": 40,
+        "wires": [
+            [
+                "5e6dbe200014803d"
+            ]
+        ]
+    },
+    {
+        "id": "f65c83151623e141",
+        "type": "function",
+        "z": "d8c543e74fe6dc38",
+        "name": "/ajuda",
+        "func": "// /ajuda — texto focado nos botoes + Reply Keyboard (permite reativar se o gestor esconder)\nconst t =\n    '📖 *Ajuda*\\n\\n' +\n    'Use os botões abaixo para navegar entre os setores da usina\\n\\n' +\n    '• 🔥 Caldeira\\n' +\n    '• 🌾 Moenda\\n' +\n    '• ⚡ Gerador\\n' +\n    '• 🍬 Fábrica\\n\\n' +\n    '_Toque em qualquer botão para consultar\\\\._';\n\nmsg.payload = {\n    chatId: msg.payload.chatId,\n    type: 'message',\n    content: t,\n    options: {\n        parse_mode: 'MarkdownV2',\n        reply_markup: {\n            keyboard: [\n                [ { text: '🔥 Caldeira' }, { text: '🌾 Moenda' } ],\n                [ { text: '⚡ Gerador' }, { text: '🍬 Fábrica' } ]\n            ],\n            resize_keyboard: true,\n            is_persistent: true\n        }\n    }\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1150,
+        "y": 80,
         "wires": [
             [
                 "5e6dbe200014803d"

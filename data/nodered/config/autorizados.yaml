@@ -53,3 +53,10 @@ gestores:
     nome: "Branco"
     ativo: 1
 
+  - chat_id: "9201882357"
+    nome: "Edson"
+    ativo: 1
+
+  - chat_id: "5368556009"
+    nome: "William"
+    ativo: 1
